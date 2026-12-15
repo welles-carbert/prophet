@@ -1,0 +1,249 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------------
+    // Global Hardened Helpers
+    // ------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'wellescarbert@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidSectorList(sectors) {
+      return sectors is list &&
+        sectors.size() <= 3 &&
+        sectors.hasOnly(['Politics', 'Sports', 'Pop Culture', 'Tech', 'Business', 'World', 'Science']);
+    }
+
+    function isValidDisplayName(name) {
+      return name is string &&
+        name.size() >= 3 &&
+        name.size() <= 20 &&
+        name.matches('^[a-zA-Z0-9 _\\-]+$');
+    }
+
+    function isValidPlayerSettingsCreate(data, uid) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'favoriteSectors',
+          'publicLedger',
+          'onboardingCompleted',
+          'adFree',
+          'league',
+          'weeklyPoints',
+          'totalCalls',
+          'settledCalls',
+          'correctCalls',
+          'trueProphetCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'favoriteSectors',
+          'publicLedger',
+          'onboardingCompleted',
+          'adFree',
+          'league',
+          'weeklyPoints',
+          'totalCalls',
+          'settledCalls',
+          'correctCalls',
+          'trueProphetCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid == uid &&
+        isValidDisplayName(data.displayName) &&
+        isValidSectorList(data.favoriteSectors) &&
+        data.publicLedger is bool &&
+        data.onboardingCompleted is bool &&
+        data.adFree == false &&
+        data.league == 'Novice' &&
+        data.weeklyPoints == 0 &&
+        data.totalCalls == 0 &&
+        data.settledCalls == 0 &&
+        data.correctCalls == 0 &&
+        data.trueProphetCount == 0 &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidPlayerSettingsUpdate(data, uid) {
+      return data.uid == uid &&
+        isValidDisplayName(data.displayName) &&
+        isValidSectorList(data.favoriteSectors) &&
+        data.publicLedger is bool &&
+        data.onboardingCompleted is bool &&
+        data.adFree is bool &&
+        data.league is string &&
+        data.league.size() <= 24 &&
+        data.weeklyPoints is int &&
+        data.totalCalls is int &&
+        data.settledCalls is int &&
+        data.correctCalls is int &&
+        data.trueProphetCount is int &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidPublicLedger(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'publicLedger', 'league', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'publicLedger', 'league', 'correctCount', 'settledCount', 'trueProphetCount', 'updatedAt']) &&
+        data.uid == uid &&
+        isValidDisplayName(data.displayName) &&
+        data.publicLedger is bool &&
+        data.league is string &&
+        data.league.size() <= 24 &&
+        data.updatedAt == request.time;
+    }
+
+    // ------------------------------------------------------------------------
+    // /questions/{questionId} — public read, server/admin write
+    // ------------------------------------------------------------------------
+    match /questions/{questionId} {
+      allow get: if isValidId(questionId) && (existing().hidden != true || isAdmin());
+      allow list: if resource.data.hidden != true || isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(questionId);
+    }
+
+    // ------------------------------------------------------------------------
+    // /players/{uid} — private owner profile; client edits settings only
+    // ------------------------------------------------------------------------
+    match /players/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(uid) &&
+        isOwner(uid) &&
+        isValidPlayerSettingsCreate(incoming(), uid);
+
+      allow update: if isSignedIn() &&
+        isValidId(uid) &&
+        isValidPlayerSettingsUpdate(incoming(), uid) && (
+          isAdmin() || (
+            isOwner(uid) &&
+            incoming().uid == existing().uid &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().adFree == existing().adFree &&
+            incoming().league == existing().league &&
+            incoming().weeklyPoints == existing().weeklyPoints &&
+            incoming().totalCalls == existing().totalCalls &&
+            incoming().settledCalls == existing().settledCalls &&
+            incoming().correctCalls == existing().correctCalls &&
+            incoming().trueProphetCount == existing().trueProphetCount &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'favoriteSectors',
+              'publicLedger',
+              'onboardingCompleted',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+
+      // Calls subcollection: owner read only, server/admin write only
+      match /calls/{questionId} {
+        allow get: if isValidId(uid) && isValidId(questionId) && (isOwner(uid) || isAdmin());
+        allow list: if isOwner(uid) || isAdmin();
+        allow create, update, delete: if isAdmin() && isValidId(uid) && isValidId(questionId);
+      }
+
+      // Correct Ledger subcollection: owner read only, server/admin write only
+      match /ledger/{questionId} {
+        allow get: if isValidId(uid) && isValidId(questionId) && (isOwner(uid) || isAdmin());
+        allow list: if isOwner(uid) || isAdmin();
+        allow create, update, delete: if isAdmin() && isValidId(uid) && isValidId(questionId);
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // /public_ledgers/{uid} — Split-collection opt-in public ledger (zero PII)
+    // ------------------------------------------------------------------------
+    match /public_ledgers/{uid} {
+      allow get: if isValidId(uid) && (existing().publicLedger == true || isOwner(uid) || isAdmin());
+      allow list: if resource.data.publicLedger == true || isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(uid) &&
+        isOwner(uid) &&
+        isValidPublicLedger(incoming(), uid);
+
+      allow update: if isSignedIn() &&
+        isValidId(uid) &&
+        isValidPublicLedger(incoming(), uid) && (
+          isAdmin() || (
+            isOwner(uid) &&
+            incoming().uid == existing().uid &&
+            incoming().league == existing().league &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'publicLedger',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+
+    // ------------------------------------------------------------------------
+    // /leagues/{groupId} — readable only by group members or admin
+    // ------------------------------------------------------------------------
+    match /leagues/{groupId} {
+      allow get: if isSignedIn() && isValidId(groupId) && (
+        isAdmin() || request.auth.uid in existing().memberUids
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() || request.auth.uid in resource.data.memberUids
+      );
+      allow create, update, delete: if isAdmin() && isValidId(groupId);
+    }
+
+    // ------------------------------------------------------------------------
+    // /time_machine_private/{promptId} — server/admin only (no client peeking)
+    // ------------------------------------------------------------------------
+    match /time_machine_private/{promptId} {
+      allow read, write: if isAdmin() && isValidId(promptId);
+    }
+
+    // ------------------------------------------------------------------------
+    // /admins/{uid} — trusted admin allowlist
+    // ------------------------------------------------------------------------
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+  }
+}

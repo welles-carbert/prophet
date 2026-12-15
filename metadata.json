@@ -1,0 +1,6 @@
+{
+  "name": "Prophet",
+  "description": "Free-to-play real-world prediction exchange where forecasters compete on live global events to climb the leaderboard and win weekly prizes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

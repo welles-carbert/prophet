@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /house
+Disallow: /?view=house

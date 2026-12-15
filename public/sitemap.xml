@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>/?view=home</loc></url>
+  <url><loc>/?view=board</loc></url>
+  <url><loc>/?view=time-machine</loc></url>
+  <url><loc>/?view=how-it-works</loc></url>
+  <url><loc>/?view=about</loc></url>
+  <url><loc>/?view=contact</loc></url>
+  <url><loc>/?view=privacy</loc></url>
+  <url><loc>/?view=disclosure</loc></url>
+</urlset>

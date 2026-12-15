@@ -1,0 +1,123 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fredoka", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #EBF7FF;
+    color: #0C2538;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bright, bubbly sky-to-mint daytime game canvas */
+.prophet-bg {
+  background-color: #EBF7FF;
+  background-image:
+    radial-gradient(circle at 10% 10%, rgba(2, 132, 199, 0.12) 0%, transparent 40%),
+    radial-gradient(circle at 90% 16%, rgba(16, 185, 129, 0.14) 0%, transparent 42%),
+    linear-gradient(165deg, #EBF7FF 0%, #E6FAF3 100%);
+  background-attachment: fixed;
+}
+
+/* Crisp rounded white game card (radius 20-24px, soft blue border #CBE4F6) */
+.prophet-card {
+  background: #FFFFFF;
+  border: 2px solid #CBE4F6;
+  border-radius: 22px;
+  box-shadow: 0 10px 26px -14px rgba(2, 132, 199, 0.18), 0 3px 8px -2px rgba(2, 132, 199, 0.06);
+}
+
+/* Sealed card subtle golden aura */
+.prophet-card-sealed {
+  background: linear-gradient(180deg, #FFFDF5 0%, #FFFFFF 36%);
+  border: 2px solid #F59E0B;
+  border-radius: 22px;
+  box-shadow: 0 12px 28px -10px rgba(245, 158, 11, 0.28), 0 0 0 3px rgba(245, 158, 11, 0.12);
+}
+
+/* Chunky tactile button with 4px bottom lip that presses 2px on tap */
+.btn-chunky {
+  border-bottom-width: 4px;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease, filter 140ms ease;
+}
+
+.btn-chunky:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.95) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes resultFlip {
+  0% {
+    opacity: 0;
+    transform: perspective(600px) rotateX(-16deg) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(600px) rotateX(0deg) scale(1);
+  }
+}
+
+@keyframes trueProphetBurst {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-pop {
+  animation: popIn 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-result-flip {
+  animation: resultFlip 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-true-prophet {
+  animation: trueProphetBurst 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,171 @@
+{
+  "entities": {
+    "Question": {
+      "title": "Question",
+      "description": "A real-world Yes/No question on Prophet's Today or This week board.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "text": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "sector": {
+          "type": "string",
+          "enum": ["Politics", "Sports", "Pop Culture", "Tech", "Business", "World", "Science"]
+        },
+        "sub": { "type": "string", "maxLength": 32 },
+        "ends": { "type": "string", "format": "date-time" },
+        "when": { "type": "string", "enum": ["today", "week"] },
+        "p": { "type": "number" },
+        "p_frozen": { "type": "number" },
+        "frozen_date": { "type": "string", "maxLength": 16 },
+        "outcome": { "type": "string", "maxLength": 16 },
+        "settled_at": { "type": "string", "format": "date-time" },
+        "calls_yes": { "type": "integer" },
+        "calls_no": { "type": "integer" },
+        "hidden": { "type": "boolean" }
+      },
+      "required": ["id", "text", "sector", "ends", "when", "p", "p_frozen", "calls_yes", "calls_no"]
+    },
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Private player profile with settings, stats, league tier, and server-managed adFree flag.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "favoriteSectors": { "type": "array" },
+        "publicLedger": { "type": "boolean" },
+        "onboardingCompleted": { "type": "boolean" },
+        "adFree": { "type": "boolean" },
+        "league": {
+          "type": "string",
+          "enum": ["Novice", "Seer", "Mystic", "Augur", "Visionary", "Oracle", "Grand Oracle", "Prophet"]
+        },
+        "weeklyPoints": { "type": "integer" },
+        "totalCalls": { "type": "integer" },
+        "settledCalls": { "type": "integer" },
+        "correctCalls": { "type": "integer" },
+        "trueProphetCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "favoriteSectors", "publicLedger", "onboardingCompleted", "adFree", "league", "createdAt", "updatedAt"]
+    },
+    "PlayerCall": {
+      "title": "PlayerCall",
+      "description": "Server-written prediction call placed by a player on a question.",
+      "type": "object",
+      "properties": {
+        "questionId": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "side": { "type": "string", "enum": ["yes", "no"] },
+        "oneInN": { "type": "number" },
+        "worth": { "type": "integer" },
+        "sealed": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["open", "won", "lost", "void"] },
+        "pointsDelta": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["questionId", "uid", "side", "oneInN", "worth", "sealed", "status", "createdAt"]
+    },
+    "LedgerEntry": {
+      "title": "LedgerEntry",
+      "description": "Permanent record of a player's correct call copied at settlement time.",
+      "type": "object",
+      "properties": {
+        "questionId": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "text": { "type": "string", "maxLength": 160 },
+        "side": { "type": "string", "enum": ["yes", "no"] },
+        "oneInN": { "type": "number" },
+        "points": { "type": "integer" },
+        "sector": { "type": "string", "maxLength": 32 },
+        "sealed": { "type": "boolean" },
+        "loneProphet": { "type": "boolean" },
+        "trueProphet": { "type": "boolean" },
+        "date": { "type": "string", "format": "date-time" }
+      },
+      "required": ["questionId", "uid", "text", "side", "oneInN", "points", "sector", "sealed", "trueProphet", "date"]
+    },
+    "PublicLedger": {
+      "title": "PublicLedger",
+      "description": "Opt-in public Correct Ledger summary containing only display names and non-PII stats.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "publicLedger": { "type": "boolean" },
+        "league": { "type": "string", "maxLength": 32 },
+        "correctCount": { "type": "integer" },
+        "settledCount": { "type": "integer" },
+        "trueProphetCount": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "publicLedger", "league", "updatedAt"]
+    },
+    "LeagueGroup": {
+      "title": "LeagueGroup",
+      "description": "Server-generated weekly league group (up to 30 members).",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string", "maxLength": 128 },
+        "weekKey": { "type": "string", "maxLength": 16 },
+        "league": { "type": "string", "maxLength": 32 },
+        "memberUids": { "type": "array" }
+      },
+      "required": ["groupId", "weekKey", "league", "memberUids"]
+    },
+    "TimeMachinePrivate": {
+      "title": "TimeMachinePrivate",
+      "description": "Private server-only Time Machine answer bank.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "prompt": { "type": "string", "maxLength": 160 }
+      },
+      "required": ["id", "prompt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin allowlist document keyed by UID.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["admin"] }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/Question" },
+      "description": "Publicly readable questions; server/admin writable only."
+    },
+    "/players/{uid}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Owner-only player profile; client may only edit profile settings, never scores or adFree."
+    },
+    "/players/{uid}/calls/{questionId}": {
+      "schema": { "$ref": "#/entities/PlayerCall" },
+      "description": "Owner-readable calls; server/admin writable only."
+    },
+    "/players/{uid}/ledger/{questionId}": {
+      "schema": { "$ref": "#/entities/LedgerEntry" },
+      "description": "Owner-readable Correct Ledger entries; server/admin writable only."
+    },
+    "/public_ledgers/{uid}": {
+      "schema": { "$ref": "#/entities/PublicLedger" },
+      "description": "Opt-in public ledger projection containing display name only, never emails."
+    },
+    "/leagues/{groupId}": {
+      "schema": { "$ref": "#/entities/LeagueGroup" },
+      "description": "Weekly league group readable only by its members or admin; server/admin writable."
+    },
+    "/time_machine_private/{promptId}": {
+      "schema": { "$ref": "#/entities/TimeMachinePrivate" },
+      "description": "Private Time Machine answer bank inaccessible to clients."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin allowlist."
+    }
+  }
+}

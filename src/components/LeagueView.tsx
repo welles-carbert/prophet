@@ -1,0 +1,201 @@
+import React from 'react';
+import { ArrowDown, ArrowUp, Award, Clock, Crown, Trophy } from 'lucide-react';
+import { LEAGUE_THEMES, LEAGUES } from '../lib/rules';
+import type { LeagueGroupSnapshot, PlayerProfile } from '../types/prophet';
+import { AdSpot } from './AdSpot';
+import { formatCountdown } from './SectorMeta';
+
+interface LeagueViewProps {
+  profile: PlayerProfile;
+  league: LeagueGroupSnapshot;
+  nowMs: number;
+}
+
+export const LeagueView: React.FC<LeagueViewProps> = ({ profile, league, nowMs }) => {
+  const theme = LEAGUE_THEMES[league.league];
+  const resetCountdown = formatCountdown(league.nextResetIso, nowMs);
+  const memberCount = league.members.length;
+  const promoteEnd = league.promoteCount;
+  const demoteStart = league.demoteCount > 0 ? memberCount - league.demoteCount + 1 : memberCount + 1;
+
+  return (
+    <div className="space-y-6">
+      {/* League Header */}
+      <div className="prophet-card p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Weekly League · Group of up to 30
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <span
+                className={`inline-flex items-center gap-2 rounded-2xl px-4 py-1.5 font-display text-xl font-bold text-white ${theme.badgeBg}`}
+              >
+                <Trophy className="h-5 w-5" aria-hidden="true" />
+                {league.league}
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 tabular-nums">
+                <Clock className="h-4 w-4 text-[#0284C7]" aria-hidden="true" />
+                Resets Monday 6am Central ({resetCountdown.label})
+              </span>
+            </div>
+            <p className="mt-2 text-sm text-slate-600">
+              Your league is your title. Top 7 promote each Monday; bottom 5 demote (no demotion out of Novice). Badges only — no prizes, nothing of value.
+            </p>
+          </div>
+        </div>
+
+        {/* Eight Leagues Ladder */}
+        <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+          {LEAGUES.map((name) => {
+            const t = LEAGUE_THEMES[name];
+            const isCurrent = name === league.league;
+            return (
+              <div
+                key={name}
+                className={`rounded-2xl border-2 px-2.5 py-2 text-center ${
+                  isCurrent
+                    ? `${t.border} ${t.bg} ring-2 ring-[#0284C7]/25`
+                    : 'border-slate-200 bg-slate-50/60 opacity-75'
+                }`}
+              >
+                <span
+                  className={`mx-auto block h-2.5 w-2.5 rounded-full ${t.badgeBg}`}
+                  aria-hidden="true"
+                />
+                <p className="mt-1 font-display text-xs font-bold text-[#0C2538] truncate">
+                  {name}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Group Table */}
+      <section aria-label="League group standings" className="prophet-card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#CBE4F6] bg-[#F4FAFF] px-5 py-3.5 text-xs font-bold text-slate-600">
+          <span>
+            Week of {league.weekKey} · {memberCount} active{' '}
+            {memberCount === 1 ? 'Prophet' : 'Prophets'} in your group
+          </span>
+          <div className="flex items-center gap-3">
+            {league.league !== 'Prophet' ? (
+              <span className="inline-flex items-center gap-1 text-emerald-700">
+                <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                Top 7 promote
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-amber-700">
+                <Crown className="h-3.5 w-3.5" aria-hidden="true" />
+                Top 3 earn Week’s Prophet
+              </span>
+            )}
+            {league.league !== 'Novice' && (
+              <span className="inline-flex items-center gap-1 text-rose-600">
+                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                Bottom 5 demote
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="divide-y divide-sky-100">
+          {league.members.map((member, index) => {
+            const rank = index + 1;
+            const inPromote = league.league !== 'Prophet' && rank <= promoteEnd;
+            const inProphetTop3 = league.league === 'Prophet' && rank <= 3;
+            const inDemote = league.league !== 'Novice' && rank >= demoteStart;
+            const showPromoteDivider = promoteEnd > 0 && rank === promoteEnd && rank < memberCount;
+            const showDemoteDivider =
+              league.demoteCount > 0 && rank === demoteStart - 1 && rank > promoteEnd;
+
+            return (
+              <React.Fragment key={member.uid}>
+                <div
+                  className={`flex items-center justify-between gap-3 px-5 py-3.5 ${
+                    member.isCurrentUser ? 'bg-sky-50/90' : 'bg-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl font-display text-sm font-bold tabular-nums ${
+                        inProphetTop3
+                          ? 'bg-amber-500 text-white'
+                          : inPromote
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : inDemote
+                              ? 'bg-rose-100 text-rose-700'
+                              : 'bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      {rank}
+                    </span>
+
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-bold text-sm text-[#0C2538] truncate">
+                          {member.displayName}
+                        </span>
+                        {member.isCurrentUser && (
+                          <span className="rounded-lg bg-[#0284C7] px-2 py-0.5 text-[10px] font-bold text-white">
+                            You
+                          </span>
+                        )}
+                        {member.trueProphetActive && (
+                          <span
+                            title="True Prophet gold mark (7 days)"
+                            className="inline-flex items-center gap-0.5 rounded-lg bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800"
+                          >
+                            <Award className="h-3 w-3 text-amber-500" aria-hidden="true" />
+                            True Prophet
+                          </span>
+                        )}
+                        {member.weeksProphetBadges > 0 && (
+                          <span className="inline-flex items-center gap-0.5 rounded-lg bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
+                            <Crown className="h-3 w-3 text-amber-500" aria-hidden="true" />
+                            ×{member.weeksProphetBadges}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 tabular-nums">
+                        {member.weeklyCallsCount}{' '}
+                        {member.weeklyCallsCount === 1 ? 'call' : 'calls'} this week
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="text-right shrink-0 tabular-nums">
+                    <p
+                      className={`font-display text-base font-bold ${
+                        member.weeklyPoints >= 0 ? 'text-[#059669]' : 'text-[#E11D48]'
+                      }`}
+                    >
+                      {member.weeklyPoints >= 0 ? '+' : ''}
+                      {member.weeklyPoints.toLocaleString()} pts
+                    </p>
+                  </div>
+                </div>
+
+                {showPromoteDivider && (
+                  <div className="bg-emerald-50 px-5 py-1.5 text-center text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                    ▲ Promotion line (Top 7 advance) ▲
+                  </div>
+                )}
+
+                {showDemoteDivider && (
+                  <div className="bg-rose-50 px-5 py-1.5 text-center text-[11px] font-bold uppercase tracking-wider text-rose-700">
+                    ▼ Demotion zone (Bottom 5 step down) ▼
+                  </div>
+                )}
+              </React.Fragment>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* AD SPOT: league (below the table) */}
+      <AdSpot name="league" adFree={profile.adFree} />
+    </div>
+  );
+};
