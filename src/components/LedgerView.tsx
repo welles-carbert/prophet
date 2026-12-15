@@ -35,7 +35,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
 }) => {
   const [sectorFilter, setSectorFilter] = useState<Sector | 'All'>('All');
   const [monthFilter, setMonthFilter] = useState<string>('All');
-  const [sealedOnly, setSealedOnly] = useState(false);
+  const [longShotsOnly, setLongShotsOnly] = useState(false);
   const [sortBy, setSortBy] = useState<LedgerSort>('newest');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -63,7 +63,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
   const filtered = useMemo(() => {
     const list = activeEntries.filter((e) => {
       if (sectorFilter !== 'All' && e.sector !== sectorFilter) return false;
-      if (sealedOnly && !e.sealed) return false;
+      if (longShotsOnly && e.oneInN < 10) return false;
       if (monthFilter !== 'All') {
         const d = new Date(e.date);
         const ym = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
@@ -83,7 +83,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
       }
       return new Date(b.date).getTime() - new Date(a.date).getTime();
     });
-  }, [activeEntries, sectorFilter, monthFilter, sealedOnly, sortBy]);
+  }, [activeEntries, sectorFilter, monthFilter, longShotsOnly, sortBy]);
 
   const handleShare = async (entry: LedgerEntry) => {
     const shareText = buildLedgerShareText({
@@ -183,7 +183,7 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
           )}
         </h1>
         <p className="mt-1.5 text-sm text-slate-600">
-          Every right call lives here permanently. Sealed 1-in-20+ True Prophet hits stay pinned in gold at the top.
+          Every right call lives here permanently. Every pick is Sealed, and 1-in-20+ True Prophet hits stay pinned in gold at the top.
         </p>
 
         {/* Filters & Sort */}
@@ -225,11 +225,11 @@ export const LedgerView: React.FC<LedgerViewProps> = ({
           <label className="inline-flex items-center gap-2 rounded-2xl border-2 border-[#CBE4F6] bg-white px-3.5 py-2 text-xs sm:text-sm font-bold text-[#0C2538] cursor-pointer">
             <input
               type="checkbox"
-              checked={sealedOnly}
-              onChange={(e) => setSealedOnly(e.target.checked)}
+              checked={longShotsOnly}
+              onChange={(e) => setLongShotsOnly(e.target.checked)}
               className="h-4 w-4 accent-amber-500"
             />
-            Sealed only
+            Long shots only (1 in 10+)
           </label>
 
           <label className="sr-only" htmlFor="ledger-sort">

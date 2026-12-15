@@ -97,7 +97,7 @@ export const BoardView: React.FC<BoardViewProps> = ({
             Browse all questions
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Make as many calls as you like. Every question shows its frozen worth for the day.
+            Make as many calls as you like — every pick is automatically Sealed in gold.
           </p>
         </div>
 

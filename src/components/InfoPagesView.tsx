@@ -46,10 +46,10 @@ export const InfoPagesView: React.FC<InfoPagesViewProps> = ({ page, adFree, onNa
             <div className="rounded-2xl border-2 border-amber-200 bg-amber-50/60 p-4">
               <h2 className="flex items-center gap-1.5 font-display text-lg font-bold text-amber-900">
                 <Sparkles className="h-4 w-4 text-amber-500" aria-hidden="true" />
-                3. The Seal &amp; True Prophet
+                3. Every Pick is a Seal &amp; True Prophet
               </h2>
               <p className="mt-1.5 text-sm text-amber-950/80">
-                You get 1 Seal per day for Today questions and 1 per week for This week questions — usable only on long shots (<strong>1 in 10+</strong>). Sealed cards glow gold with no extra points. If a <strong>Sealed 1 in 20+</strong> call comes true, you earn the rare <strong>True Prophet</strong> tag: pinned in gold to your Ledger and a gold mark beside your name in leagues for 7 days.
+                Every pick you make on Prophet is automatically <strong>Sealed</strong> in gold — with no daily or weekly limits. Sealed cards glow gold with no extra points. If any Sealed <strong>1 in 20+</strong> long shot comes true, you earn the rare <strong>True Prophet</strong> tag: pinned in gold to your Ledger and a gold mark beside your name in leagues for 7 days.
               </p>
             </div>
 

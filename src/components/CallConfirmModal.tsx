@@ -1,13 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Sparkles, X } from 'lucide-react';
 import {
   computeOneInN,
   computeWinWorth,
   formatOneInN,
-  getCentralDateKey,
-  getCentralWeekKey,
   getSideChance,
-  isSealEligible,
   TRUE_PROPHET_MIN_N,
 } from '../lib/rules';
 import type { CallSide, PlayerProfile, QuestionItem } from '../types/prophet';
@@ -24,34 +21,21 @@ interface CallConfirmModalProps {
 
 /**
  * Confirm sheet before locking a call.
- * Shows both numbers clearly ("Right: +300 · Wrong: −100") and optional Seal toggle for 1-in-10+ long shots.
+ * Shows both numbers clearly ("Right: +300 · Wrong: −100"). Every pick is automatically Sealed in gold.
  * Never contains advertisements.
  */
 export const CallConfirmModal: React.FC<CallConfirmModalProps> = ({
   question,
   side,
-  profile,
   submitting,
   error,
   onConfirm,
   onClose,
 }) => {
-  const [seal, setSeal] = useState(false);
-
   const sideChance = getSideChance(question.p_frozen, side);
   const oneInN = computeOneInN(sideChance);
   const worth = computeWinWorth(sideChance);
-  const eligibleForSeal = isSealEligible(oneInN);
   const trueProphetShot = oneInN >= TRUE_PROPHET_MIN_N;
-
-  const todayKey = getCentralDateKey();
-  const weekKey = getCentralWeekKey();
-  const sealAvailableForBoard =
-    question.when === 'today'
-      ? profile.lastTodaySealDate !== todayKey
-      : profile.lastWeekSealKey !== weekKey;
-
-  const canSeal = eligibleForSeal && sealAvailableForBoard;
 
   return (
     <div
@@ -62,13 +46,13 @@ export const CallConfirmModal: React.FC<CallConfirmModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="prophet-card animate-pop w-full max-w-md p-6"
+        className="prophet-card-sealed animate-pop w-full max-w-md p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-[#0284C7]">
-              Confirm your call
+            <p className="text-xs font-bold uppercase tracking-wider text-amber-600">
+              Confirm &amp; Seal your call
             </p>
             <h2
               id="confirm-call-heading"
@@ -110,43 +94,18 @@ export const CallConfirmModal: React.FC<CallConfirmModalProps> = ({
           </p>
         </div>
 
-        {/* Optional Seal toggle on 1-in-10+ long shots */}
-        {eligibleForSeal && (
-          <div
-            className={`mt-4 rounded-2xl border-2 p-4 ${
-              seal
-                ? 'border-amber-400 bg-amber-50'
-                : 'border-amber-200 bg-amber-50/40'
-            }`}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="flex items-center gap-1.5 text-sm font-bold text-amber-900">
-                  <Sparkles className="h-4 w-4 text-amber-500" aria-hidden="true" />
-                  Place your {question.when === 'today' ? "Today's" : "Week's"} Seal
-                </p>
-                <p className="mt-1 text-xs text-amber-800/90">
-                  {!sealAvailableForBoard
-                    ? question.when === 'today'
-                      ? "You already used today's Seal."
-                      : "You already used this week's Seal."
-                    : trueProphetShot
-                      ? '1 in 20+ long shot! If this lands while Sealed, you earn the rare True Prophet tag. No extra points.'
-                      : 'Marks this long shot as your signature prophecy. Sealed cards glow gold. No extra points.'}
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                id="seal-call-toggle"
-                aria-label="Seal this long shot call"
-                disabled={!canSeal || submitting}
-                checked={seal}
-                onChange={(e) => setSeal(e.target.checked)}
-                className="mt-1 h-5 w-5 accent-amber-500 cursor-pointer disabled:opacity-40"
-              />
-            </div>
-          </div>
-        )}
+        {/* Every pick is Sealed notice */}
+        <div className="mt-4 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4">
+          <p className="flex items-center gap-1.5 text-sm font-bold text-amber-900">
+            <Sparkles className="h-4 w-4 text-amber-500" aria-hidden="true" />
+            Every pick is Sealed
+          </p>
+          <p className="mt-1 text-xs text-amber-800/90">
+            {trueProphetShot
+              ? '1 in 20+ long shot! Because every pick is Sealed, landing this earns the rare True Prophet tag.'
+              : 'This call is automatically Sealed in gold on the board and in your calls. Land any 1 in 20+ pick to earn True Prophet.'}
+          </p>
+        </div>
 
         {error && (
           <div
@@ -168,15 +127,11 @@ export const CallConfirmModal: React.FC<CallConfirmModalProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => onConfirm(seal)}
+            onClick={() => onConfirm(true)}
             disabled={submitting}
-            className={`btn-chunky flex-[1.5] rounded-2xl px-4 py-3 text-sm font-bold text-white cursor-pointer disabled:opacity-50 ${
-              seal
-                ? 'border-b-amber-700 bg-[#F59E0B] hover:bg-amber-500'
-                : 'border-b-[#0369A1] bg-[#0284C7] hover:bg-sky-600'
-            }`}
+            className="btn-chunky flex-[1.5] rounded-2xl border-b-amber-700 bg-[#F59E0B] px-4 py-3 text-sm font-bold text-white hover:bg-amber-500 cursor-pointer disabled:opacity-50"
           >
-            {submitting ? 'Locking...' : seal ? 'Seal & Lock it' : 'Lock it'}
+            {submitting ? 'Sealing...' : 'Seal & Lock it'}
           </button>
         </div>
       </div>

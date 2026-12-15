@@ -315,7 +315,7 @@ export function App() {
     setPendingCall({ question, side });
   };
 
-  const handleConfirmCall = async (seal: boolean) => {
+  const handleConfirmCall = async (_seal = true) => {
     if (!pendingCall) return;
     setSubmittingCall(true);
     setCallError(null);
@@ -323,7 +323,7 @@ export function App() {
       const res = await submitCall(identity, {
         questionId: pendingCall.question.id,
         side: pendingCall.side,
-        seal,
+        seal: true,
       });
       setProfile(res.profile);
       setLeague(res.league);
@@ -339,8 +339,7 @@ export function App() {
           };
         }),
       );
-      if (seal) soundFx.playSealLock();
-      else soundFx.playLockCall();
+      soundFx.playSealLock();
       setPendingCall(null);
     } catch (err) {
       setCallError(

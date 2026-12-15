@@ -17,6 +17,7 @@ import {
   isLongShot,
   isQuestionOpenForCall,
   isQuestionPastAutoVoid,
+  isSealEligible,
   matchTimeMachineAnswer,
   pickDailyPromptIndices,
   scoreCallOutcome,
@@ -44,7 +45,7 @@ test('fair scoring formula: 1-in-4 underdog pays +300, miss costs -100, clamped 
   assert.equal(computeWinWorth(0.99), 2);
 });
 
-test('win tiers, Long shot, Lone Prophet, True Prophet, and Void scoring', () => {
+test('win tiers, Long shot, every pick is a Seal, Lone Prophet, True Prophet, and Void scoring', () => {
   assert.equal(getWinTier(1.5), 'Glimpse');
   assert.equal(getWinTier(2), 'Foresight');
   assert.equal(getWinTier(4.9), 'Foresight');
@@ -53,6 +54,12 @@ test('win tiers, Long shot, Lone Prophet, True Prophet, and Void scoring', () =>
   assert.equal(getWinTier(10), "Oracle's Eye");
   assert.equal(isLongShot(9.9), false);
   assert.equal(isLongShot(10), true);
+
+  // Every pick is eligible to be Sealed regardless of odds
+  assert.equal(isSealEligible(1.2), true);
+  assert.equal(isSealEligible(4), true);
+  assert.equal(isSealEligible(10), true);
+  assert.equal(isSealEligible(25), true);
 
   // Sealed 1-in-20 win with <10% crowd agreement => True Prophet + Lone Prophet
   const tpWin = scoreCallOutcome({

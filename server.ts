@@ -123,7 +123,7 @@ async function startServer() {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const questionId = typeof body.questionId === 'string' ? body.questionId.trim() : '';
     const side = body.side === 'yes' || body.side === 'no' ? (body.side as CallSide) : null;
-    const seal = body.seal === true;
+    const seal = true;
 
     if (!questionId || !side) {
       res.status(400).json({ error: 'The future is cloudy, try again soon' });

@@ -12,8 +12,6 @@ import {
 import {
   computeOneInN,
   formatOneInN,
-  getCentralDateKey,
-  getCentralWeekKey,
   getSideChance,
   isAfterDailyRecapCentral,
   isSundayRecapCentral,
@@ -63,11 +61,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const leagueTheme = LEAGUE_THEMES[profile.league];
   const rankIndex = league.members.findIndex((m) => m.uid === profile.uid);
   const myRank = rankIndex >= 0 ? rankIndex + 1 : 1;
-
-  const todayKey = getCentralDateKey();
-  const weekKey = getCentralWeekKey();
-  const todaySealUnused = profile.lastTodaySealDate !== todayKey;
-  const weekSealUnused = profile.lastWeekSealKey !== weekKey;
 
   const accuracyPct =
     profile.settledCalls >= 5
@@ -229,30 +222,26 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
         </div>
 
-        {/* Today's Seal Status */}
+        {/* Every Pick is a Seal Status */}
         <div className="prophet-card p-5 flex flex-col justify-between">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-amber-600">
-              Your Seal
+              Every pick is a Seal
             </p>
-            <p className="mt-2 font-display text-lg font-bold text-[#0C2538]">
-              {todaySealUnused
-                ? 'Seal unused, find your long shot'
-                : "Today's Seal is locked in"}
+            <p className="mt-2 font-display text-lg font-bold text-[#0C2538] tabular-nums">
+              {profile.sealsUsed === 0
+                ? 'Lock any pick to place your first Seal'
+                : `${profile.sealsUsed} ${profile.sealsUsed === 1 ? 'Seal' : 'Seals'} locked in`}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Use on any 1 in 10+ call. Land a Sealed 1 in 20+ to earn True Prophet.
+              Every call you make is Sealed in gold automatically. Land any 1 in 20+ call to earn True Prophet.
             </p>
           </div>
 
           <div className="mt-4 flex items-center justify-between border-t border-sky-100 pt-3 text-xs font-semibold">
-            <span
-              className={`inline-flex items-center gap-1 font-bold ${
-                weekSealUnused ? 'text-amber-700' : 'text-slate-500'
-              }`}
-            >
+            <span className="inline-flex items-center gap-1 font-bold text-amber-700 tabular-nums">
               <Sparkles className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
-              Week Seal: {weekSealUnused ? 'Ready' : 'Used'}
+              Seals kept: {profile.sealsKept}
             </span>
             <button
               type="button"
@@ -403,8 +392,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
         <p className="mt-2 text-xs text-slate-500">
           {boardTab === 'today'
-            ? 'Settles by 6pm Central today · Calls lock 15 minutes before end'
-            : 'Settles by Sunday 6pm Central · Long shots (1 in 10+) qualify for your Seal'}
+            ? 'Settles by 6pm Central today · Every pick is Sealed · Locks 15 min before end'
+            : 'Settles by Sunday 6pm Central · Every pick is Sealed · Land 1 in 20+ for True Prophet'}
         </p>
 
         {forYouQuestions.length === 0 ? (

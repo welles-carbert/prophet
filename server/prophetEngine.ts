@@ -21,7 +21,6 @@ import {
   isBlockedQuestion,
   isQuestionOpenForCall,
   isQuestionPastAutoVoid,
-  isSealEligible,
   LEAGUES,
   MAX_CALLS_PER_HOUR,
   matchTimeMachineAnswer,
@@ -575,25 +574,14 @@ export class ProphetEngine {
     const todayKey = getCentralDateKey(now);
     const weekKey = getCentralWeekKey(now);
 
-    let sealed = false;
-    if (params.seal) {
-      if (!isSealEligible(oneInN)) {
-        return { ok: false, error: 'Seals can only be placed on long shots (1 in 10 or longer).' };
-      }
-      if (question.when === 'today' && player.lastTodaySealDate === todayKey) {
-        return { ok: false, error: "You've already used today's Seal." };
-      }
-      if (question.when === 'week' && player.lastWeekSealKey === weekKey) {
-        return { ok: false, error: "You've already used this week's Seal." };
-      }
-      sealed = true;
-      if (question.when === 'today') {
-        player.lastTodaySealDate = todayKey;
-      } else {
-        player.lastWeekSealKey = weekKey;
-      }
-      player.sealsUsed += 1;
+    // Every pick is automatically Sealed — no odds or daily/weekly Seal limits.
+    const sealed = true;
+    if (question.when === 'today') {
+      player.lastTodaySealDate = todayKey;
+    } else {
+      player.lastWeekSealKey = weekKey;
     }
+    player.sealsUsed += 1;
 
     const call: PlayerCall = {
       questionId: question.id,
@@ -862,6 +850,7 @@ export class ProphetEngine {
         ? new Date(latestTrueProphetMs + 7 * 24 * 60 * 60 * 1000).toISOString()
         : null;
     player.loneProphetCount = loneProphetCount;
+    player.sealsUsed = allCalls.filter((c) => c.sealed).length;
     player.sealsKept = sealsKept;
     player.sectorStats = sectorStats;
   }

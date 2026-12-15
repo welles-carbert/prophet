@@ -174,8 +174,11 @@ export function isLongShot(oneInN: number): boolean {
   return oneInN >= SEAL_MIN_N;
 }
 
-export function isSealEligible(oneInN: number): boolean {
-  return oneInN >= SEAL_MIN_N;
+/**
+ * Every pick on Prophet is automatically Sealed.
+ */
+export function isSealEligible(_oneInN: number): boolean {
+  return true;
 }
 
 export function isTrueProphetWin(sealed: boolean, oneInN: number, won: boolean): boolean {
