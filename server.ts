@@ -2,7 +2,13 @@ import express, { type Request, type Response } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer as createViteServer } from 'vite';
-import { isAdminIdentity, prophetEngine } from './server/prophetEngine';
+import {
+  isAdminUid,
+  verifyBearerToken,
+  verifyJobsSecret,
+  type VerifiedIdentity,
+} from './server/auth';
+import { prophetEngine } from './server/prophetEngine';
 import type { CallSide, QuestionOutcome, Sector } from './src/types/prophet';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -10,43 +16,40 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 
-function getRequestIdentity(req: Request): {
-  uid: string;
-  email: string | null;
-  emailVerified: boolean;
-  isAnonymous: boolean;
-  preferredName: string | null;
-} {
-  const uidHeader = String(req.header('x-prophet-uid') ?? '').trim();
-  const safeUid = /^[a-zA-Z0-9_-]{4,128}$/.test(uidHeader) ? uidHeader : '';
-  const emailRaw = String(req.header('x-prophet-email') ?? '').trim();
-  const email = emailRaw && emailRaw.includes('@') ? emailRaw.slice(0, 120) : null;
-  const emailVerified = req.header('x-prophet-email-verified') === 'true';
-  const isAnonymous = req.header('x-prophet-anonymous') !== 'false';
-  const preferredNameRaw = String(req.header('x-prophet-name') ?? '').trim();
-  const preferredName = preferredNameRaw ? preferredNameRaw.slice(0, 30) : null;
-
-  return { uid: safeUid, email, emailVerified, isAnonymous, preferredName };
-}
-
-function requireUid(req: Request, res: Response): ReturnType<typeof getRequestIdentity> | null {
-  const id = getRequestIdentity(req);
-  if (!id.uid) {
-    res.status(401).json({ error: 'Session required.' });
+async function requireAuth(req: Request, res: Response): Promise<VerifiedIdentity | null> {
+  const id = await verifyBearerToken(req.header('authorization'));
+  if (!id) {
+    res.status(401).json({ error: 'Sign in required.' });
     return null;
   }
   prophetEngine.ensurePlayer(id);
   return id;
 }
 
-function requireAdmin(req: Request, res: Response): ReturnType<typeof getRequestIdentity> | null {
-  const id = requireUid(req, res);
+async function requireAdmin(req: Request, res: Response): Promise<VerifiedIdentity | null> {
+  const id = await requireAuth(req, res);
   if (!id) return null;
-  if (!isAdminIdentity(id.uid, id.email, id.emailVerified)) {
+  if (!isAdminUid(id.uid)) {
     res.status(403).json({ error: 'House access is restricted to Prophet admins.' });
     return null;
   }
   return id;
+}
+
+function requireJobsSecret(req: Request, res: Response): boolean {
+  if (!(process.env.JOBS_SECRET ?? '').trim()) {
+    res.status(503).json({ error: 'JOBS_SECRET is not configured on the server.' });
+    return false;
+  }
+  const ok = verifyJobsSecret({
+    jobsSecret: req.header('x-jobs-secret'),
+    authorization: req.header('authorization'),
+  });
+  if (!ok) {
+    res.status(401).json({ error: 'Invalid or missing jobs secret.' });
+    return false;
+  }
+  return true;
 }
 
 async function startServer() {
@@ -61,10 +64,44 @@ async function startServer() {
   });
 
   // --------------------------------------------------------------------------
-  // Bootstrap Player Session
+  // Protected Scheduled Job Endpoints (Cloud Scheduler — no setInterval)
   // --------------------------------------------------------------------------
-  app.get('/api/me', (req, res) => {
-    const id = requireUid(req, res);
+  app.post('/api/jobs/refresh', async (req, res) => {
+    if (!requireJobsSecret(req, res)) return;
+    const summary = await prophetEngine.refreshQuestions();
+    if (summary.skipped) {
+      res.status(409).json({ error: 'Refresh job already running.', summary });
+      return;
+    }
+    res.json({ ok: true, job: 'refresh', summary });
+  });
+
+  app.post('/api/jobs/settle', async (req, res) => {
+    if (!requireJobsSecret(req, res)) return;
+    const summary = await prophetEngine.settleAndScore();
+    if (summary.skipped) {
+      res.status(409).json({ error: 'Settle job already running.', summary });
+      return;
+    }
+    res.json({ ok: true, job: 'settle', summary });
+  });
+
+  app.post('/api/jobs/leagues', (req, res) => {
+    if (!requireJobsSecret(req, res)) return;
+    const force = (req.body as Record<string, unknown> | undefined)?.force === true;
+    const summary = prophetEngine.runWeeklyLeagues(force);
+    if (summary.skipped) {
+      res.status(409).json({ error: 'Leagues job already running.', summary });
+      return;
+    }
+    res.json({ ok: true, job: 'leagues', summary });
+  });
+
+  // --------------------------------------------------------------------------
+  // Bootstrap Player Session (requires verified Firebase ID token)
+  // --------------------------------------------------------------------------
+  app.get('/api/me', async (req, res) => {
+    const id = await requireAuth(req, res);
     if (!id) return;
     const profile = prophetEngine.ensurePlayer(id);
     const calls = prophetEngine.getPlayerCalls(id.uid);
@@ -74,8 +111,8 @@ async function startServer() {
     res.json({ profile, calls, ledger, recaps, league });
   });
 
-  app.patch('/api/me', (req, res) => {
-    const id = requireUid(req, res);
+  app.patch('/api/me', async (req, res) => {
+    const id = await requireAuth(req, res);
     if (!id) return;
     const body = (req.body ?? {}) as Record<string, unknown>;
     const result = prophetEngine.updatePlayerSettings(id.uid, {
@@ -95,8 +132,8 @@ async function startServer() {
     res.json({ profile: result.profile });
   });
 
-  app.delete('/api/me', (req, res) => {
-    const id = requireUid(req, res);
+  app.delete('/api/me', async (req, res) => {
+    const id = await requireAuth(req, res);
     if (!id) return;
     prophetEngine.deletePlayerAccount(id.uid);
     res.json({ deleted: true });
@@ -117,8 +154,8 @@ async function startServer() {
   // --------------------------------------------------------------------------
   // Making a Call (server-authoritative scoring, Seal, rate limit, crowd card)
   // --------------------------------------------------------------------------
-  app.post('/api/calls', (req, res) => {
-    const id = requireUid(req, res);
+  app.post('/api/calls', async (req, res) => {
+    const id = await requireAuth(req, res);
     if (!id) return;
     const body = (req.body ?? {}) as Record<string, unknown>;
     const questionId = typeof body.questionId === 'string' ? body.questionId.trim() : '';
@@ -160,14 +197,14 @@ async function startServer() {
   // --------------------------------------------------------------------------
   // Time Machine (5 daily prompts by date seed, server-side answer bank)
   // --------------------------------------------------------------------------
-  app.get('/api/time-machine/today', (req, res) => {
-    const id = requireUid(req, res);
+  app.get('/api/time-machine/today', async (req, res) => {
+    const id = await requireAuth(req, res);
     if (!id) return;
     res.json(prophetEngine.getTimeMachineToday(id.uid));
   });
 
-  app.post('/api/time-machine/answer', (req, res) => {
-    const id = requireUid(req, res);
+  app.post('/api/time-machine/answer', async (req, res) => {
+    const id = await requireAuth(req, res);
     if (!id) return;
     const body = (req.body ?? {}) as Record<string, unknown>;
     const promptId = typeof body.promptId === 'string' ? body.promptId.trim() : '';
@@ -182,27 +219,27 @@ async function startServer() {
   });
 
   // --------------------------------------------------------------------------
-  // House (Admin-Only Endpoints — Welles / ADMIN_UIDS only)
+  // House (Admin-Only Endpoints — strictly UID listed in ADMIN_UIDS env var)
   // --------------------------------------------------------------------------
-  app.get('/api/house/health', (req, res) => {
-    if (!requireAdmin(req, res)) return;
+  app.get('/api/house/health', async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
     res.json(prophetEngine.getHouseHealth());
   });
 
   app.post('/api/house/refresh', async (req, res) => {
-    if (!requireAdmin(req, res)) return;
+    if (!(await requireAdmin(req, res))) return;
     const summary = await prophetEngine.refreshQuestions();
     res.json({ summary, health: prophetEngine.getHouseHealth() });
   });
 
   app.post('/api/house/settle-sweep', async (req, res) => {
-    if (!requireAdmin(req, res)) return;
+    if (!(await requireAdmin(req, res))) return;
     const summary = await prophetEngine.settleAndScore();
     res.json({ summary, health: prophetEngine.getHouseHealth() });
   });
 
-  app.post('/api/house/questions/:id/hide', (req, res) => {
-    if (!requireAdmin(req, res)) return;
+  app.post('/api/house/questions/:id/hide', async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
     const hidden = (req.body as Record<string, unknown>)?.hidden !== false;
     const ok = prophetEngine.adminSetQuestionHidden(req.params.id, hidden);
     if (!ok) {
@@ -212,8 +249,8 @@ async function startServer() {
     res.json({ health: prophetEngine.getHouseHealth() });
   });
 
-  app.post('/api/house/questions/:id/outcome', (req, res) => {
-    if (!requireAdmin(req, res)) return;
+  app.post('/api/house/questions/:id/outcome', async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
     const raw = (req.body as Record<string, unknown>)?.outcome;
     let outcome: Exclude<QuestionOutcome, null> | null = null;
     if (raw === true || raw === 'yes') outcome = true;
@@ -233,8 +270,8 @@ async function startServer() {
     res.json({ affectedCalls: result.affectedCalls, health: prophetEngine.getHouseHealth() });
   });
 
-  app.post('/api/house/players/:uid/hide', (req, res) => {
-    if (!requireAdmin(req, res)) return;
+  app.post('/api/house/players/:uid/hide', async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
     const hidden = (req.body as Record<string, unknown>)?.hidden !== false;
     const ok = prophetEngine.adminHidePlayerFromLeagues(req.params.uid, hidden);
     if (!ok) {
@@ -244,8 +281,8 @@ async function startServer() {
     res.json({ health: prophetEngine.getHouseHealth() });
   });
 
-  app.post('/api/house/players/:uid/rename', (req, res) => {
-    if (!requireAdmin(req, res)) return;
+  app.post('/api/house/players/:uid/rename', async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
     const newName = String((req.body as Record<string, unknown>)?.displayName ?? '');
     const out = prophetEngine.adminRenamePlayer(req.params.uid, newName);
     if (!out.ok) {
@@ -255,8 +292,8 @@ async function startServer() {
     res.json({ health: prophetEngine.getHouseHealth() });
   });
 
-  app.post('/api/house/players/:uid/ad-free', (req, res) => {
-    if (!requireAdmin(req, res)) return;
+  app.post('/api/house/players/:uid/ad-free', async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
     const adFree = (req.body as Record<string, unknown>)?.adFree === true;
     const ok = prophetEngine.adminSetAdFree(req.params.uid, adFree);
     if (!ok) {
@@ -266,31 +303,14 @@ async function startServer() {
     res.json({ health: prophetEngine.getHouseHealth() });
   });
 
-  app.post('/api/house/leagues/rollover', (req, res) => {
-    if (!requireAdmin(req, res)) return;
+  app.post('/api/house/leagues/rollover', async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
     const out = prophetEngine.runWeeklyLeagues(true);
     res.json({ rollover: out, health: prophetEngine.getHouseHealth() });
   });
 
-  // --------------------------------------------------------------------------
-  // Exactly 3 Scheduled Jobs (refreshQuestions 30m, settleAndScore 15m, weeklyLeagues Monday 6am CT)
-  // --------------------------------------------------------------------------
+  // One-time warm fetch on cold start (scheduled refreshes run via Cloud Scheduler -> /api/jobs/*)
   void prophetEngine.refreshQuestions().catch(() => {});
-  setInterval(() => {
-    void prophetEngine.refreshQuestions().catch(() => {});
-  }, 30 * 60 * 1000);
-
-  setInterval(() => {
-    void prophetEngine.settleAndScore().catch(() => {});
-  }, 15 * 60 * 1000);
-
-  setInterval(() => {
-    try {
-      prophetEngine.runWeeklyLeagues(false);
-    } catch {
-      // Non-fatal
-    }
-  }, 10 * 60 * 1000);
 
   // --------------------------------------------------------------------------
   // Vite Middleware (Dev) or Static Assets (Prod)

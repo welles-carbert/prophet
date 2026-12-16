@@ -31,19 +31,22 @@ test('Dirty Dozen static security audit on firestore.rules', () => {
   assert.match(rulesText, /match \/calls\/\{questionId\}[\s\S]*allow create, update, delete: if isAdmin\(\)/);
   assert.match(rulesText, /match \/ledger\/\{questionId\}[\s\S]*allow create, update, delete: if isAdmin\(\)/);
 
-  // 8. Time Machine private answer bank strictly admin-only
-  assert.match(rulesText, /match \/time_machine_private\/\{promptId\}[\s\S]*allow read, write: if isAdmin\(\)/);
+  // 8. Time Machine daily bank & meta job locks strictly admin-only
+  assert.match(rulesText, /match \/tmDaily\/\{date\}[\s\S]*allow read, write: if isAdmin\(\)/);
+  assert.match(rulesText, /match \/meta\/\{docId\}[\s\S]*allow read, write: if isAdmin\(\)/);
 
-  // 9. Questions cannot be created by regular clients
-  assert.match(rulesText, /match \/questions\/\{questionId\}[\s\S]*allow create, update, delete: if isAdmin\(\)/);
+  // 9. Questions & crowd counters strictly admin/server only
+  assert.match(rulesText, /match \/questions\/\{questionId\}[\s\S]*allow read, write: if isAdmin\(\)/);
+  assert.match(rulesText, /match \/crowd\/\{questionId\}[\s\S]*allow read, write: if isAdmin\(\)/);
 
-  // 10. Email spoofing blocked (email_verified == true required for Welles admin email)
-  assert.match(rulesText, /request\.auth\.token\.email == 'wellescarbert@gmail\.com' && request\.auth\.token\.email_verified == true/);
+  // 10. Zero hardcoded emails in firestore.rules (UID allowlist only)
+  assert.doesNotMatch(rulesText, /@gmail\.com/i);
+  assert.match(rulesText, /exists\(\/databases\/\$\(database\)\/documents\/admins\/\$\(request\.auth\.uid\)\)/);
 
   // 11. favoriteSectors array strictly bounded to <= 3 and displayName bounded 3..20
   assert.match(rulesText, /sectors\.size\(\) <= 3/);
   assert.match(rulesText, /name\.size\(\) >= 3 &&[\s\S]*name\.size\(\) <= 20/);
 
-  // 12. Leagues list/get restricted to memberUids or admin
-  assert.match(rulesText, /request\.auth\.uid in resource\.data\.memberUids/);
+  // 12. LeagueGroups list/get restricted to memberUids or admin
+  assert.match(rulesText, /match \/leagueGroups\/\{groupId\}[\s\S]*request\.auth\.uid in resource\.data\.memberUids/);
 });

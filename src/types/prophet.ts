@@ -30,6 +30,7 @@ export type LeagueName =
 export interface QuestionItem {
   id: string;
   text: string;
+  summary: string;
   sector: Sector;
   sub: SportsSub | null;
   ends: string; // ISO timestamp
@@ -43,6 +44,7 @@ export interface QuestionItem {
   calls_no: number;
   hidden?: boolean;
   needs_check?: boolean;
+  sample?: boolean;
 }
 
 export interface PlayerCall {
@@ -59,6 +61,7 @@ export interface PlayerCall {
   createdAt: string;
   // Settlement fields
   status: 'open' | 'won' | 'lost' | 'void';
+  scored?: boolean;
   pointsDelta: number | null;
   settledAt: string | null;
   winTier: WinTier | null;
@@ -66,6 +69,13 @@ export interface PlayerCall {
   trueProphet: boolean;
   crowdAgreePct: number | null; // null if total calls < 20
   totalCallsAtSettle: number | null;
+}
+
+export type JobName = 'refresh' | 'settle' | 'leagues';
+
+export interface JobLockRecord {
+  lockedUntil: number;
+  lastRunAt: string | null;
 }
 
 export interface LedgerEntry {

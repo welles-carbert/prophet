@@ -7,7 +7,7 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------------------
-    // Global Hardened Helpers
+    // Global Hardened Helpers (No hardcoded email addresses)
     // ------------------------------------------------------------------------
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
@@ -30,10 +30,7 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        (request.auth.token.email == 'wellescarbert@gmail.com' && request.auth.token.email_verified == true)
-      );
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
     function isValidSectorList(sectors) {
@@ -127,12 +124,10 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------------------
-    // /questions/{questionId} — public read, server/admin write
+    // /questions/{questionId} — server/admin only (clients read via /api/questions)
     // ------------------------------------------------------------------------
     match /questions/{questionId} {
-      allow get: if isValidId(questionId) && (existing().hidden != true || isAdmin());
-      allow list: if resource.data.hidden != true || isAdmin();
-      allow create, update, delete: if isAdmin() && isValidId(questionId);
+      allow read, write: if isAdmin() && isValidId(questionId);
     }
 
     // ------------------------------------------------------------------------
@@ -219,9 +214,9 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------------------
-    // /leagues/{groupId} — readable only by group members or admin
+    // /leagueGroups/{groupId} — readable only by group members or admin
     // ------------------------------------------------------------------------
-    match /leagues/{groupId} {
+    match /leagueGroups/{groupId} {
       allow get: if isSignedIn() && isValidId(groupId) && (
         isAdmin() || request.auth.uid in existing().memberUids
       );
@@ -232,14 +227,37 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------------------
-    // /time_machine_private/{promptId} — server/admin only (no client peeking)
+    // /crowd/{questionId} — server/admin only
     // ------------------------------------------------------------------------
-    match /time_machine_private/{promptId} {
-      allow read, write: if isAdmin() && isValidId(promptId);
+    match /crowd/{questionId} {
+      allow read, write: if isAdmin() && isValidId(questionId);
     }
 
     // ------------------------------------------------------------------------
-    // /admins/{uid} — trusted admin allowlist
+    // /tmDaily/{date} — server/admin only (no client peeking at answer bank)
+    // ------------------------------------------------------------------------
+    match /tmDaily/{date} {
+      allow read, write: if isAdmin() && isValidId(date);
+    }
+
+    // ------------------------------------------------------------------------
+    // /tmPlayers/{uid}/days/{date} — owner read only, server/admin write
+    // ------------------------------------------------------------------------
+    match /tmPlayers/{uid}/days/{date} {
+      allow get: if isValidId(uid) && isValidId(date) && (isOwner(uid) || isAdmin());
+      allow list: if isOwner(uid) || isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(uid) && isValidId(date);
+    }
+
+    // ------------------------------------------------------------------------
+    // /meta/{docId} — server/admin only (job locks)
+    // ------------------------------------------------------------------------
+    match /meta/{docId} {
+      allow read, write: if isAdmin() && isValidId(docId);
+    }
+
+    // ------------------------------------------------------------------------
+    // /admins/{uid} — trusted admin allowlist (UID only, no hardcoded emails)
     // ------------------------------------------------------------------------
     match /admins/{uid} {
       allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());

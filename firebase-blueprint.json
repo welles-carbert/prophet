@@ -7,6 +7,7 @@
       "properties": {
         "id": { "type": "string", "minLength": 2, "maxLength": 128 },
         "text": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "summary": { "type": "string", "maxLength": 240 },
         "sector": {
           "type": "string",
           "enum": ["Politics", "Sports", "Pop Culture", "Tech", "Business", "World", "Science"]
@@ -21,9 +22,10 @@
         "settled_at": { "type": "string", "format": "date-time" },
         "calls_yes": { "type": "integer" },
         "calls_no": { "type": "integer" },
-        "hidden": { "type": "boolean" }
+        "hidden": { "type": "boolean" },
+        "sample": { "type": "boolean" }
       },
-      "required": ["id", "text", "sector", "ends", "when", "p", "p_frozen", "calls_yes", "calls_no"]
+      "required": ["id", "text", "summary", "sector", "ends", "when", "p", "p_frozen", "calls_yes", "calls_no"]
     },
     "PlayerProfile": {
       "title": "PlayerProfile",
@@ -61,6 +63,7 @@
         "oneInN": { "type": "number" },
         "worth": { "type": "integer" },
         "sealed": { "type": "boolean" },
+        "scored": { "type": "boolean" },
         "status": { "type": "string", "enum": ["open", "won", "lost", "void"] },
         "pointsDelta": { "type": "integer" },
         "createdAt": { "type": "string", "format": "date-time" }
@@ -114,15 +117,45 @@
       },
       "required": ["groupId", "weekKey", "league", "memberUids"]
     },
-    "TimeMachinePrivate": {
-      "title": "TimeMachinePrivate",
-      "description": "Private server-only Time Machine answer bank.",
+    "CrowdCounter": {
+      "title": "CrowdCounter",
+      "description": "Aggregate Yes/No call tallies for a question.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 64 },
-        "prompt": { "type": "string", "maxLength": 160 }
+        "questionId": { "type": "string", "maxLength": 128 },
+        "yes": { "type": "integer" },
+        "no": { "type": "integer" }
       },
-      "required": ["id", "prompt"]
+      "required": ["questionId", "yes", "no"]
+    },
+    "TimeMachineDaily": {
+      "title": "TimeMachineDaily",
+      "description": "Server-managed daily Time Machine prompt selection and aggregate answer counts.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "maxLength": 16 },
+        "puzzleNumber": { "type": "integer" }
+      },
+      "required": ["dateKey", "puzzleNumber"]
+    },
+    "TimeMachinePlayerDay": {
+      "title": "TimeMachinePlayerDay",
+      "description": "A player's submitted Time Machine results for one day.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "maxLength": 16 },
+        "totalScore": { "type": "integer" }
+      },
+      "required": ["dateKey", "totalScore"]
+    },
+    "JobLockMeta": {
+      "title": "JobLockMeta",
+      "description": "Server-only job lock document preventing overlapping scheduled runs.",
+      "type": "object",
+      "properties": {
+        "lockedUntil": { "type": "integer" },
+        "lastRunAt": { "type": "string", "format": "date-time" }
+      }
     },
     "AdminRecord": {
       "title": "AdminRecord",
@@ -137,7 +170,7 @@
   "firestore": {
     "/questions/{questionId}": {
       "schema": { "$ref": "#/entities/Question" },
-      "description": "Publicly readable questions; server/admin writable only."
+      "description": "Server/admin managed questions; read-only via API or admin."
     },
     "/players/{uid}": {
       "schema": { "$ref": "#/entities/PlayerProfile" },
@@ -155,17 +188,29 @@
       "schema": { "$ref": "#/entities/PublicLedger" },
       "description": "Opt-in public ledger projection containing display name only, never emails."
     },
-    "/leagues/{groupId}": {
+    "/leagueGroups/{groupId}": {
       "schema": { "$ref": "#/entities/LeagueGroup" },
       "description": "Weekly league group readable only by its members or admin; server/admin writable."
     },
-    "/time_machine_private/{promptId}": {
-      "schema": { "$ref": "#/entities/TimeMachinePrivate" },
-      "description": "Private Time Machine answer bank inaccessible to clients."
+    "/crowd/{questionId}": {
+      "schema": { "$ref": "#/entities/CrowdCounter" },
+      "description": "Server-only aggregate crowd tallies."
+    },
+    "/tmDaily/{date}": {
+      "schema": { "$ref": "#/entities/TimeMachineDaily" },
+      "description": "Server-only daily Time Machine state and private answers."
+    },
+    "/tmPlayers/{uid}/days/{date}": {
+      "schema": { "$ref": "#/entities/TimeMachinePlayerDay" },
+      "description": "Owner-readable Time Machine day records; server/admin writable only."
+    },
+    "/meta/{docId}": {
+      "schema": { "$ref": "#/entities/JobLockMeta" },
+      "description": "Server-only metadata and job locks."
     },
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminRecord" },
-      "description": "Trusted admin allowlist."
+      "description": "Trusted admin allowlist keyed strictly by UID."
     }
   }
 }

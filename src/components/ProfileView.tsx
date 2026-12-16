@@ -3,7 +3,6 @@ import {
   Award,
   Check,
   Flame,
-  LogIn,
   LogOut,
   Shield,
   Sparkles,
@@ -22,7 +21,6 @@ interface ProfileViewProps {
     favoriteSectors?: Sector[];
     publicLedger?: boolean;
   }) => Promise<void>;
-  onGoogleSignIn: () => Promise<void>;
   onSignOut: () => Promise<void>;
   onDeleteAccount: () => Promise<void>;
   onNavigate: (view: AppView) => void;
@@ -32,7 +30,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   profile,
   authBusy,
   onUpdateSettings,
-  onGoogleSignIn,
   onSignOut,
   onDeleteAccount,
   onNavigate,
@@ -120,7 +117,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0C2538]">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-[var(--ink)]">
                 {profile.displayName}
               </h1>
               <span
@@ -130,35 +127,21 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 {profile.league}
               </span>
             </div>
-            <p className="mt-1 text-sm text-slate-600">
-              {profile.isAnonymous
-                ? 'Playing as a guest session. Save your progress with Google so your Correct Ledger follows you anywhere.'
-                : `Signed in as ${profile.email ?? 'Google account'}.`}
+            <p className="mt-1 text-sm text-[var(--muted)]">
+              Signed in with Google{profile.email ? ` (${profile.email})` : ''}. Your calls, streaks, and Correct Ledger stay synced.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {profile.isAnonymous ? (
-              <button
-                type="button"
-                onClick={() => void onGoogleSignIn()}
-                disabled={authBusy}
-                className="btn-chunky inline-flex items-center gap-2 rounded-2xl border-b-[#0369A1] bg-[#0284C7] px-4 py-2.5 text-sm font-bold text-white hover:bg-sky-600 disabled:opacity-50 cursor-pointer"
-              >
-                <LogIn className="h-4 w-4" aria-hidden="true" />
-                {authBusy ? 'Signing in...' : 'Save your progress (Google)'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void onSignOut()}
-                disabled={authBusy}
-                className="btn-chunky inline-flex items-center gap-2 rounded-2xl border-2 border-[#CBE4F6] border-b-[#9CC9E8] bg-white px-4 py-2.5 text-sm font-bold text-[#0C2538] hover:bg-sky-50 cursor-pointer"
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                Sign out
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => void onSignOut()}
+              disabled={authBusy}
+              className="btn-chunky inline-flex items-center gap-2 rounded-2xl border-2 border-[var(--line)] border-b-[#CFC7E3] bg-[var(--surface)] px-4 py-2.5 text-sm font-bold text-[var(--ink)] hover:bg-[var(--brand-soft)] disabled:opacity-50 cursor-pointer"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              Sign out
+            </button>
           </div>
         </div>
 
@@ -167,8 +150,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             role="status"
             className={`mt-4 rounded-2xl border-2 px-4 py-2.5 text-sm font-bold ${
               feedback.type === 'ok'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-rose-200 bg-rose-50 text-rose-700'
+                ? 'border-[var(--yes)]/35 bg-[var(--yes-soft)] text-[var(--yes)]'
+                : 'border-[var(--no)]/35 bg-[var(--no-soft)] text-[var(--no)]'
             }`}
           >
             {feedback.text}
@@ -178,83 +161,83 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
       {/* Stats & Streaks */}
       <section aria-label="Career statistics" className="prophet-card p-6">
-        <h2 className="font-display text-xl font-bold text-[#0C2538]">Stats &amp; streaks</h2>
+        <h2 className="font-display text-xl font-bold text-[var(--ink)]">Stats &amp; streaks</h2>
         <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-          <div className="rounded-2xl border-2 border-[#CBE4F6] bg-[#F7FCFF] p-3.5">
-            <p className="text-xs font-semibold text-slate-500">Calls made</p>
-            <p className="mt-1 font-display text-2xl font-bold text-[#0C2538] tabular-nums">
+          <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5">
+            <p className="text-xs font-semibold text-[var(--muted)]">Calls made</p>
+            <p className="mt-1 font-display text-2xl font-bold text-[var(--ink)] tabular-nums">
               {profile.totalCalls}
             </p>
           </div>
-          <div className="rounded-2xl border-2 border-[#CBE4F6] bg-[#F7FCFF] p-3.5">
-            <p className="text-xs font-semibold text-slate-500">Correct %</p>
-            <p className="mt-1 font-display text-2xl font-bold text-[#10B981] tabular-nums">
+          <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5">
+            <p className="text-xs font-semibold text-[var(--muted)]">Correct %</p>
+            <p className="mt-1 font-display text-2xl font-bold text-[var(--yes)] tabular-nums">
               {accuracyPct !== null ? `${accuracyPct}%` : '—'}
             </p>
           </div>
-          <div className="rounded-2xl border-2 border-[#CBE4F6] bg-[#F7FCFF] p-3.5">
-            <p className="text-xs font-semibold text-slate-500">Best week</p>
-            <p className="mt-1 font-display text-2xl font-bold text-[#0284C7] tabular-nums">
+          <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5">
+            <p className="text-xs font-semibold text-[var(--muted)]">Best week</p>
+            <p className="mt-1 font-display text-2xl font-bold text-[var(--brand)] tabular-nums">
               +{profile.bestWeekPoints.toLocaleString()}
             </p>
           </div>
-          <div className="rounded-2xl border-2 border-[#CBE4F6] bg-[#F7FCFF] p-3.5">
-            <p className="text-xs font-semibold text-slate-500">Highest league</p>
-            <p className="mt-1 font-display text-lg font-bold text-[#0C2538]">
+          <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5">
+            <p className="text-xs font-semibold text-[var(--muted)]">Highest league</p>
+            <p className="mt-1 font-display text-lg font-bold text-[var(--ink)]">
               {profile.highestLeague}
             </p>
           </div>
-          <div className="rounded-2xl border-2 border-amber-200 bg-amber-50/70 p-3.5">
-            <p className="text-xs font-semibold text-amber-800">Daily streak</p>
-            <p className="mt-1 font-display text-2xl font-bold text-amber-600 tabular-nums inline-flex items-center gap-1">
-              <Flame className="h-5 w-5" aria-hidden="true" />
+          <div className="rounded-2xl border border-[var(--gold)]/45 bg-[var(--gold-soft)] p-3.5">
+            <p className="text-xs font-semibold text-[#7A5200]">Daily streak</p>
+            <p className="mt-1 font-display text-2xl font-bold text-[#7A5200] tabular-nums inline-flex items-center gap-1">
+              <Flame className="h-5 w-5 text-[var(--gold)]" aria-hidden="true" />
               {profile.currentStreak}d
             </p>
           </div>
-          <div className="rounded-2xl border-2 border-[#CBE4F6] bg-[#F7FCFF] p-3.5">
-            <p className="text-xs font-semibold text-slate-500">Rarest call ever</p>
-            <p className="mt-1 font-display text-xl font-bold text-[#0C2538] tabular-nums">
+          <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5">
+            <p className="text-xs font-semibold text-[var(--muted)]">Rarest call ever</p>
+            <p className="mt-1 font-display text-xl font-bold text-[var(--ink)] tabular-nums">
               {profile.rarestCallN > 0 ? formatOneInN(profile.rarestCallN) : '—'}
             </p>
           </div>
-          <div className="rounded-2xl border-2 border-amber-200 bg-amber-50/70 p-3.5">
-            <p className="text-xs font-semibold text-amber-800">True Prophet</p>
-            <p className="mt-1 font-display text-2xl font-bold text-amber-600 tabular-nums inline-flex items-center gap-1">
-              <Award className="h-5 w-5" aria-hidden="true" />
+          <div className="rounded-2xl border border-[var(--gold)]/45 bg-[var(--gold-soft)] p-3.5">
+            <p className="text-xs font-semibold text-[#7A5200]">True Prophet</p>
+            <p className="mt-1 font-display text-2xl font-bold text-[#7A5200] tabular-nums inline-flex items-center gap-1">
+              <Award className="h-5 w-5 text-[var(--gold)]" aria-hidden="true" />
               {profile.trueProphetCount}
             </p>
           </div>
-          <div className="rounded-2xl border-2 border-[#CBE4F6] bg-[#F7FCFF] p-3.5">
-            <p className="text-xs font-semibold text-slate-500">Seals kept / used</p>
-            <p className="mt-1 font-display text-xl font-bold text-[#0C2538] tabular-nums">
+          <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5">
+            <p className="text-xs font-semibold text-[var(--muted)]">Seals kept / used</p>
+            <p className="mt-1 font-display text-xl font-bold text-[var(--ink)] tabular-nums">
               {profile.sealsKept} / {profile.sealsUsed}
             </p>
           </div>
-          <div className="rounded-2xl border-2 border-[#CBE4F6] bg-[#F7FCFF] p-3.5">
-            <p className="text-xs font-semibold text-slate-500">Lone Prophet</p>
-            <p className="mt-1 font-display text-2xl font-bold text-indigo-600 tabular-nums">
+          <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5">
+            <p className="text-xs font-semibold text-[var(--muted)]">Lone Prophet</p>
+            <p className="mt-1 font-display text-2xl font-bold text-[var(--brand)] tabular-nums">
               {profile.loneProphetCount}
             </p>
           </div>
-          <div className="rounded-2xl border-2 border-[#CBE4F6] bg-[#F7FCFF] p-3.5">
-            <p className="text-xs font-semibold text-slate-500">Week’s Prophet</p>
-            <p className="mt-1 font-display text-2xl font-bold text-amber-600 tabular-nums">
+          <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3.5">
+            <p className="text-xs font-semibold text-[var(--muted)]">Week’s Prophet</p>
+            <p className="mt-1 font-display text-2xl font-bold text-[#7A5200] tabular-nums">
               {profile.weeksProphetBadges}
             </p>
           </div>
         </div>
 
         {/* By-Sector Accuracy */}
-        <div className="mt-4 border-t border-sky-100 pt-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+        <div className="mt-4 border-t border-[var(--line)] pt-4">
+          <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
             By-sector accuracy
           </p>
           {sectorAccuracyItems.length === 0 ? (
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-[var(--muted)]">
               Settle calls across sectors to see your breakdown (e.g. Sports 71% · Politics 58%).
             </p>
           ) : (
-            <p className="mt-1.5 text-sm font-bold text-[#0C2538] tabular-nums">
+            <p className="mt-1.5 text-sm font-bold text-[var(--ink)] tabular-nums">
               {sectorAccuracyItems.map((it) => `${it.sector} ${it.pct}%`).join(' · ')}
             </p>
           )}
@@ -266,8 +249,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         {/* Display Name & Public Ledger Toggle */}
         <section className="prophet-card p-6 space-y-5">
           <div>
-            <h2 className="font-display text-lg font-bold text-[#0C2538]">Display name</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="font-display text-lg font-bold text-[var(--ink)]">Display name</h2>
+            <p className="text-xs text-[var(--muted)]">
               3–20 characters. Shown in weekly leagues and optional public Ledger. Never shows your email.
             </p>
             <form onSubmit={(e) => void handleSaveName(e)} className="mt-3 flex gap-2">
@@ -281,25 +264,25 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 maxLength={20}
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
-                className="flex-1 rounded-2xl border-2 border-[#CBE4F6] bg-white px-3.5 py-2 text-sm font-semibold text-[#0C2538] focus:border-[#0284C7] focus:outline-none"
+                className="flex-1 rounded-2xl border-2 border-[var(--line)] bg-[var(--surface)] px-3.5 py-2 text-sm font-semibold text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={savingName}
-                className="btn-chunky rounded-2xl border-b-[#0369A1] bg-[#0284C7] px-4 py-2 text-sm font-bold text-white hover:bg-sky-600 disabled:opacity-50 cursor-pointer"
+                className="btn-chunky rounded-2xl border-b-[#432BB0] bg-[var(--brand)] px-4 py-2 text-sm font-bold text-white hover:bg-[#4E34C4] disabled:opacity-50 cursor-pointer"
               >
                 {savingName ? 'Saving...' : 'Save'}
               </button>
             </form>
           </div>
 
-          <div className="border-t border-sky-100 pt-4">
+          <div className="border-t border-[var(--line)] pt-4">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h3 className="font-display text-base font-bold text-[#0C2538]">
+                <h3 className="font-display text-base font-bold text-[var(--ink)]">
                   Public Correct Ledger
                 </h3>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-[var(--muted)]">
                   Off by default. Turn on so friends can view your Correct Ledger, league, accuracy, and True Prophet count via your display name.
                 </p>
               </div>
@@ -309,11 +292,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 aria-label="Make my Correct Ledger public"
                 checked={profile.publicLedger}
                 onChange={(e) => void handleTogglePublic(e.target.checked)}
-                className="mt-1 h-5 w-5 accent-[#10B981] cursor-pointer"
+                className="mt-1 h-5 w-5 accent-[var(--brand)] cursor-pointer"
               />
             </div>
             {profile.publicLedger && (
-              <p className="mt-2 rounded-xl bg-sky-50 px-3 py-2 text-xs font-mono text-[#0284C7] break-all">
+              <p className="mt-2 rounded-xl bg-[var(--brand-soft)] px-3 py-2 text-xs font-mono text-[var(--brand)] break-all">
                 {typeof window !== 'undefined' ? window.location.origin : ''}/?view=ledger&amp;u=
                 {encodeURIComponent(profile.displayName)}
               </p>
@@ -323,8 +306,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
         {/* Top 3 Favorite Sectors */}
         <section className="prophet-card p-6">
-          <h2 className="font-display text-lg font-bold text-[#0C2538]">Top 3 sectors</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="font-display text-lg font-bold text-[var(--ink)]">Top 3 sectors</h2>
+          <p className="text-xs text-[var(--muted)]">
             Controls which questions show up first on your Home “For you” board.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -338,11 +321,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   aria-pressed={active}
                   className={`inline-flex items-center gap-1.5 rounded-2xl border-2 px-3 py-1.5 text-xs font-bold cursor-pointer ${
                     active
-                      ? 'border-[#10B981] bg-emerald-50 text-emerald-900'
-                      : 'border-[#CBE4F6] bg-white text-slate-700 hover:bg-sky-50'
+                      ? 'border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand)]'
+                      : 'border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--bg)]'
                   }`}
                 >
-                  {active && <Check className="h-3.5 w-3.5 text-[#10B981]" aria-hidden="true" />}
+                  {active && <Check className="h-3.5 w-3.5 text-[var(--brand)]" aria-hidden="true" />}
                   {s}
                 </button>
               );
@@ -352,7 +335,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             type="button"
             onClick={() => void handleSaveSectors()}
             disabled={savingSectors}
-            className="btn-chunky mt-4 rounded-2xl border-b-[#059669] bg-[#10B981] px-4 py-2 text-sm font-bold text-white hover:bg-[#0EA571] disabled:opacity-50 cursor-pointer"
+            className="btn-chunky mt-4 rounded-2xl border-b-[#075C4E] bg-[var(--yes)] px-4 py-2 text-sm font-bold text-white hover:bg-[#096859] disabled:opacity-50 cursor-pointer"
           >
             {savingSectors ? 'Saving...' : 'Save sectors'}
           </button>
@@ -363,14 +346,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <section className="prophet-card p-6 flex flex-col justify-between">
           <div>
-            <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#0284C7]">
-              <Sparkles className="h-4 w-4 text-amber-500" aria-hidden="true" />
+            <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--brand)]">
+              <Sparkles className="h-4 w-4 text-[var(--gold)]" aria-hidden="true" />
               Go ad-free
             </p>
-            <h2 className="mt-1 font-display text-xl font-bold text-[#0C2538]">
+            <h2 className="mt-1 font-display text-xl font-bold text-[var(--ink)]">
               {profile.adFree ? 'Ad-free is active' : 'Clean, zero-ad boards'}
             </h2>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 text-sm text-[var(--muted)]">
               {profile.adFree
                 ? 'All static advertisement spaces are hidden across your account.'
                 : 'Prophet is 100% free to play. Optional ad-free support is on the way — never required to climb leagues.'}
@@ -380,17 +363,17 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <button
               type="button"
               disabled
-              className="w-full sm:w-auto rounded-2xl border-2 border-slate-200 bg-slate-100 px-5 py-2.5 text-sm font-bold text-slate-400 cursor-not-allowed"
+              className="w-full sm:w-auto rounded-2xl border-2 border-[var(--line)] bg-[var(--bg)] px-5 py-2.5 text-sm font-bold text-[var(--muted)] cursor-not-allowed"
             >
               {profile.adFree ? 'Active' : 'Coming soon'}
             </button>
           </div>
         </section>
 
-        <section className="prophet-card border-rose-200 p-6 flex flex-col justify-between">
+        <section className="prophet-card border-[var(--no)]/35 p-6 flex flex-col justify-between">
           <div>
-            <h2 className="font-display text-lg font-bold text-rose-700">Delete account</h2>
-            <p className="mt-1 text-xs text-slate-600">
+            <h2 className="font-display text-lg font-bold text-[var(--no)]">Delete account</h2>
+            <p className="mt-1 text-xs text-[var(--muted)]">
               Permanently deletes your profile, calls, Correct Ledger, Time Machine history, and league record. This cannot be undone.
             </p>
           </div>
@@ -400,7 +383,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmDelete(true)}
-                className="btn-chunky inline-flex items-center gap-1.5 rounded-2xl border-2 border-rose-300 border-b-rose-400 bg-white px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 cursor-pointer"
+                className="btn-chunky inline-flex items-center gap-1.5 rounded-2xl border-2 border-[var(--no)]/40 border-b-[var(--no)]/60 bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--no)] hover:bg-[var(--no-soft)] cursor-pointer"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                 Delete my account
@@ -410,14 +393,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 <button
                   type="button"
                   onClick={() => void onDeleteAccount()}
-                  className="btn-chunky rounded-2xl border-b-rose-800 bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 cursor-pointer"
+                  className="btn-chunky rounded-2xl border-b-[#85211D] bg-[var(--no)] px-4 py-2 text-xs font-bold text-white hover:bg-[#9D2925] cursor-pointer"
                 >
                   Yes, permanently delete
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(false)}
-                  className="rounded-2xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 cursor-pointer"
+                  className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs font-bold text-[var(--muted)] cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -427,13 +410,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </section>
       </div>
 
-      {/* Discreet Admin Link — ONLY shown when signed in as Welles / ADMIN_UIDS */}
+      {/* Discreet Admin Link — ONLY shown when UID is listed in ADMIN_UIDS */}
       {profile.isAdmin && (
         <div className="flex justify-end">
           <button
             type="button"
             onClick={() => onNavigate('house')}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBE4F6] bg-white px-3 py-1.5 text-xs font-bold text-slate-500 hover:text-[#0284C7] cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--muted)] hover:text-[var(--brand)] cursor-pointer"
           >
             <Shield className="h-3.5 w-3.5" aria-hidden="true" />
             Open House (Admin)

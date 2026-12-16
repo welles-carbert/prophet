@@ -1,3 +1,4 @@
+import { auth } from './firebase';
 import type {
   CallSide,
   HouseHealthData,
@@ -21,44 +22,20 @@ export interface SessionIdentity {
   preferredName: string | null;
 }
 
-const GUEST_UID_KEY = 'prophet_guest_uid_v2';
-
-export function getOrCreateGuestUid(): string {
-  try {
-    const existing = window.localStorage.getItem(GUEST_UID_KEY);
-    if (existing && /^[a-zA-Z0-9_-]{8,64}$/.test(existing)) {
-      return existing;
-    }
-    const rand =
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
-        : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-    const next = `guest_${rand}`;
-    window.localStorage.setItem(GUEST_UID_KEY, next);
-    return next;
-  } catch {
-    return `guest_${Date.now().toString(36)}`;
+/**
+ * Fetches a verified Firebase ID token from the signed-in Firebase Auth user
+ * and returns Authorization: Bearer <token> headers. Never sends spoofable x-prophet-* headers.
+ */
+async function buildAuthHeaders(): Promise<HeadersInit> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw new Error('Please sign in with Google to continue.');
   }
-}
-
-export function clearGuestUid(): void {
-  try {
-    window.localStorage.removeItem(GUEST_UID_KEY);
-  } catch {
-    // ignore
-  }
-}
-
-function buildHeaders(identity: SessionIdentity): HeadersInit {
-  const headers: Record<string, string> = {
+  const idToken = await user.getIdToken();
+  return {
     'Content-Type': 'application/json',
-    'x-prophet-uid': identity.uid,
-    'x-prophet-anonymous': identity.isAnonymous ? 'true' : 'false',
-    'x-prophet-email-verified': identity.emailVerified ? 'true' : 'false',
+    Authorization: `Bearer ${idToken}`,
   };
-  if (identity.email) headers['x-prophet-email'] = identity.email;
-  if (identity.preferredName) headers['x-prophet-name'] = identity.preferredName;
-  return headers;
 }
 
 // 60-second client-side cache for question list (per Cost Guard)
@@ -68,20 +45,27 @@ export function invalidateQuestionsCache(): void {
   cachedQuestions = null;
 }
 
-export async function fetchQuestions(forceRefresh = false): Promise<QuestionItem[]> {
-  if (!forceRefresh && cachedQuestions && Date.now() < cachedQuestions.expiresAt) {
+export async function fetchQuestions(
+  forceRefresh = false,
+  includeSettled = false,
+): Promise<QuestionItem[]> {
+  if (!includeSettled && !forceRefresh && cachedQuestions && Date.now() < cachedQuestions.expiresAt) {
     return cachedQuestions.data;
   }
-  const res = await fetch('/api/questions');
+  const url = includeSettled ? '/api/questions?includeSettled=true' : '/api/questions';
+  const res = await fetch(url);
   if (!res.ok) {
     throw new Error('The future is cloudy, try again soon');
   }
   const json = (await res.json()) as { questions: QuestionItem[] };
-  cachedQuestions = {
-    data: json.questions ?? [],
-    expiresAt: Date.now() + 60 * 1000,
-  };
-  return cachedQuestions.data;
+  const list = json.questions ?? [];
+  if (!includeSettled) {
+    cachedQuestions = {
+      data: list,
+      expiresAt: Date.now() + 60 * 1000,
+    };
+  }
+  return list;
 }
 
 export interface BootstrapPayload {
@@ -92,29 +76,26 @@ export interface BootstrapPayload {
   league: LeagueGroupSnapshot;
 }
 
-export async function fetchSessionBootstrap(identity: SessionIdentity): Promise<BootstrapPayload> {
-  const res = await fetch('/api/me', {
-    headers: buildHeaders(identity),
-  });
+export async function fetchSessionBootstrap(): Promise<BootstrapPayload> {
+  const headers = await buildAuthHeaders();
+  const res = await fetch('/api/me', { headers });
   if (!res.ok) {
     throw new Error('Could not load your Prophet session.');
   }
   return (await res.json()) as BootstrapPayload;
 }
 
-export async function patchProfileSettings(
-  identity: SessionIdentity,
-  updates: {
-    displayName?: string;
-    favoriteSectors?: Sector[];
-    publicLedger?: boolean;
-    onboardingCompleted?: boolean;
-    dismissWeeklyNotice?: boolean;
-  },
-): Promise<PlayerProfile> {
+export async function patchProfileSettings(updates: {
+  displayName?: string;
+  favoriteSectors?: Sector[];
+  publicLedger?: boolean;
+  onboardingCompleted?: boolean;
+  dismissWeeklyNotice?: boolean;
+}): Promise<PlayerProfile> {
+  const headers = await buildAuthHeaders();
   const res = await fetch('/api/me', {
     method: 'PATCH',
-    headers: buildHeaders(identity),
+    headers,
     body: JSON.stringify(updates),
   });
   const json = (await res.json()) as { profile?: PlayerProfile; error?: string };
@@ -124,30 +105,33 @@ export async function patchProfileSettings(
   return json.profile;
 }
 
-export async function deleteAccount(identity: SessionIdentity): Promise<void> {
+export async function deleteAccount(): Promise<void> {
+  const headers = await buildAuthHeaders();
   const res = await fetch('/api/me', {
     method: 'DELETE',
-    headers: buildHeaders(identity),
+    headers,
   });
   if (!res.ok) {
     throw new Error('Could not delete account right now.');
   }
 }
 
-export async function submitCall(
-  identity: SessionIdentity,
-  payload: { questionId: string; side: CallSide; seal: boolean },
-): Promise<{
+export async function submitCall(payload: {
+  questionId: string;
+  side: CallSide;
+  seal: boolean;
+}): Promise<{
   call: PlayerCall;
   crowd: { revealedPct: number | null; text: string };
   profile: PlayerProfile;
   league: LeagueGroupSnapshot;
 }> {
+  const headers = await buildAuthHeaders();
   let res: Response;
   try {
     res = await fetch('/api/calls', {
       method: 'POST',
-      headers: buildHeaders(identity),
+      headers,
       body: JSON.stringify(payload),
     });
   } catch {
@@ -181,22 +165,21 @@ export async function fetchPublicLedger(username: string): Promise<PublicLedgerR
   return json;
 }
 
-export async function fetchTimeMachineToday(identity: SessionIdentity): Promise<TimeMachineDayState> {
-  const res = await fetch('/api/time-machine/today', {
-    headers: buildHeaders(identity),
-  });
+export async function fetchTimeMachineToday(): Promise<TimeMachineDayState> {
+  const headers = await buildAuthHeaders();
+  const res = await fetch('/api/time-machine/today', { headers });
   if (!res.ok) throw new Error('Could not load today’s Time Machine.');
   return (await res.json()) as TimeMachineDayState;
 }
 
 export async function submitTimeMachineGuess(
-  identity: SessionIdentity,
   promptId: string,
   guess: string,
 ): Promise<{ result: TimeMachineGuessResult; dayState: TimeMachineDayState }> {
+  const headers = await buildAuthHeaders();
   const res = await fetch('/api/time-machine/answer', {
     method: 'POST',
-    headers: buildHeaders(identity),
+    headers,
     body: JSON.stringify({ promptId, guess }),
   });
   const json = (await res.json().catch(() => ({}))) as {
@@ -214,17 +197,19 @@ export async function submitTimeMachineGuess(
 // House (Admin Only)
 // ---------------------------------------------------------------------------
 
-export async function fetchHouseHealth(identity: SessionIdentity): Promise<HouseHealthData> {
-  const res = await fetch('/api/house/health', { headers: buildHeaders(identity) });
+export async function fetchHouseHealth(): Promise<HouseHealthData> {
+  const headers = await buildAuthHeaders();
+  const res = await fetch('/api/house/health', { headers });
   const json = (await res.json().catch(() => ({}))) as HouseHealthData & { error?: string };
   if (!res.ok) throw new Error(json.error || 'House access denied.');
   return json;
 }
 
-export async function houseTriggerRefresh(identity: SessionIdentity): Promise<HouseHealthData> {
+export async function houseTriggerRefresh(): Promise<HouseHealthData> {
+  const headers = await buildAuthHeaders();
   const res = await fetch('/api/house/refresh', {
     method: 'POST',
-    headers: buildHeaders(identity),
+    headers,
   });
   const json = (await res.json().catch(() => ({}))) as { health?: HouseHealthData; error?: string };
   if (!res.ok || !json.health) throw new Error(json.error || 'Refresh failed.');
@@ -232,10 +217,11 @@ export async function houseTriggerRefresh(identity: SessionIdentity): Promise<Ho
   return json.health;
 }
 
-export async function houseTriggerSettleSweep(identity: SessionIdentity): Promise<HouseHealthData> {
+export async function houseTriggerSettleSweep(): Promise<HouseHealthData> {
+  const headers = await buildAuthHeaders();
   const res = await fetch('/api/house/settle-sweep', {
     method: 'POST',
-    headers: buildHeaders(identity),
+    headers,
   });
   const json = (await res.json().catch(() => ({}))) as { health?: HouseHealthData; error?: string };
   if (!res.ok || !json.health) throw new Error(json.error || 'Settle sweep failed.');
@@ -244,13 +230,13 @@ export async function houseTriggerSettleSweep(identity: SessionIdentity): Promis
 }
 
 export async function houseSetQuestionOutcome(
-  identity: SessionIdentity,
   questionId: string,
   outcome: 'yes' | 'no' | 'void',
 ): Promise<HouseHealthData> {
+  const headers = await buildAuthHeaders();
   const res = await fetch(`/api/house/questions/${encodeURIComponent(questionId)}/outcome`, {
     method: 'POST',
-    headers: buildHeaders(identity),
+    headers,
     body: JSON.stringify({ outcome }),
   });
   const json = (await res.json().catch(() => ({}))) as { health?: HouseHealthData; error?: string };
@@ -260,13 +246,13 @@ export async function houseSetQuestionOutcome(
 }
 
 export async function houseToggleQuestionHidden(
-  identity: SessionIdentity,
   questionId: string,
   hidden: boolean,
 ): Promise<HouseHealthData> {
+  const headers = await buildAuthHeaders();
   const res = await fetch(`/api/house/questions/${encodeURIComponent(questionId)}/hide`, {
     method: 'POST',
-    headers: buildHeaders(identity),
+    headers,
     body: JSON.stringify({ hidden }),
   });
   const json = (await res.json().catch(() => ({}))) as { health?: HouseHealthData; error?: string };
@@ -276,13 +262,13 @@ export async function houseToggleQuestionHidden(
 }
 
 export async function houseTogglePlayerHidden(
-  identity: SessionIdentity,
   targetUid: string,
   hidden: boolean,
 ): Promise<HouseHealthData> {
+  const headers = await buildAuthHeaders();
   const res = await fetch(`/api/house/players/${encodeURIComponent(targetUid)}/hide`, {
     method: 'POST',
-    headers: buildHeaders(identity),
+    headers,
     body: JSON.stringify({ hidden }),
   });
   const json = (await res.json().catch(() => ({}))) as { health?: HouseHealthData; error?: string };
@@ -291,13 +277,13 @@ export async function houseTogglePlayerHidden(
 }
 
 export async function houseRenamePlayer(
-  identity: SessionIdentity,
   targetUid: string,
   displayName: string,
 ): Promise<HouseHealthData> {
+  const headers = await buildAuthHeaders();
   const res = await fetch(`/api/house/players/${encodeURIComponent(targetUid)}/rename`, {
     method: 'POST',
-    headers: buildHeaders(identity),
+    headers,
     body: JSON.stringify({ displayName }),
   });
   const json = (await res.json().catch(() => ({}))) as { health?: HouseHealthData; error?: string };
@@ -305,10 +291,11 @@ export async function houseRenamePlayer(
   return json.health;
 }
 
-export async function houseRunWeeklyRollover(identity: SessionIdentity): Promise<HouseHealthData> {
+export async function houseRunWeeklyRollover(): Promise<HouseHealthData> {
+  const headers = await buildAuthHeaders();
   const res = await fetch('/api/house/leagues/rollover', {
     method: 'POST',
-    headers: buildHeaders(identity),
+    headers,
   });
   const json = (await res.json().catch(() => ({}))) as { health?: HouseHealthData; error?: string };
   if (!res.ok || !json.health) throw new Error(json.error || 'Weekly rollover failed.');

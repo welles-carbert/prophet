@@ -27,11 +27,11 @@ export const AdSpot: React.FC<AdSpotProps> = ({
       data-ad-spot={name}
       className={`w-full ${spaced ? 'my-[150px]' : 'my-8'} ${className}`}
     >
-      <div className="w-full rounded-[20px] border-2 border-dashed border-slate-300 bg-slate-100/90 px-4 py-6 text-center select-none">
-        <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">
+      <div className="w-full rounded-[20px] border-2 border-dashed border-[var(--line)] bg-[var(--surface)]/75 px-4 py-6 text-center select-none">
+        <p className="text-xs font-semibold uppercase tracking-widest text-[var(--muted)]">
           Advertisement
         </p>
-        <p className="mt-1 text-xs text-slate-400">
+        <p className="mt-1 text-xs text-[var(--muted)]">
           Static sponsor space · {name}
         </p>
       </div>

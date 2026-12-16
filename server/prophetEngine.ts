@@ -21,8 +21,10 @@ import {
   isBlockedQuestion,
   isQuestionOpenForCall,
   isQuestionPastAutoVoid,
+  DEFAULT_QUESTION_SUMMARY,
   LEAGUES,
   MAX_CALLS_PER_HOUR,
+  makeSummary,
   matchTimeMachineAnswer,
   MIN_CROWD_DISPLAY_CALLS,
   pickDailyPromptIndices,
@@ -36,6 +38,8 @@ import type {
   BoardWhen,
   CallSide,
   HouseHealthData,
+  JobLockRecord,
+  JobName,
   LeagueGroupSnapshot,
   LeagueMemberRow,
   LedgerEntry,
@@ -50,11 +54,11 @@ import type {
   TimeMachineGuessResult,
   TimeMachineTier,
 } from '../src/types/prophet';
+import { isAdminUid } from './auth';
 import { TIME_MACHINE_PROMPTS } from './history';
 import { buildSampleQuestions } from './questionsSample';
 
-const STATE_FILE = path.join('/tmp', 'prophet-engine-state-v2.json');
-const ADMIN_EMAIL = 'wellescarbert@gmail.com';
+const DEFAULT_STATE_FILE = path.join('/tmp', 'prophet-engine-state-v2.json');
 
 interface StoredTimeMachinePlayer {
   byDate: Record<string, Record<string, TimeMachineGuessResult>>;
@@ -71,31 +75,28 @@ interface PersistedState {
   callTimestampsByPlayer: Record<string, number[]>;
   timeMachineByPlayer: Record<string, StoredTimeMachinePlayer>;
   timeMachineCounts: Record<string, { total: number; byAnswer: Record<string, number> }>;
+  metaJobs: Record<JobName, JobLockRecord>;
   lastRefreshAt: string | null;
   lastSettleAt: string | null;
   lastLeagueResetAt: string | null;
   lastLeagueWeekKey: string | null;
 }
 
-function getConfiguredAdminUids(): Set<string> {
-  const raw = process.env.ADMIN_UIDS ?? '';
-  return new Set(
-    raw
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean),
-  );
+export interface ProphetEngineOptions {
+  stateFile?: string | null;
+  includeSamples?: boolean;
 }
 
-export function isAdminIdentity(uid: string, email: string | null, emailVerified: boolean): boolean {
-  if (email && email.toLowerCase() === ADMIN_EMAIL && emailVerified) {
-    return true;
-  }
-  const allowed = getConfiguredAdminUids();
-  if (uid && allowed.has(uid)) {
-    return true;
-  }
-  return false;
+function defaultMetaJobs(): Record<JobName, JobLockRecord> {
+  return {
+    refresh: { lockedUntil: 0, lastRunAt: null },
+    settle: { lockedUntil: 0, lastRunAt: null },
+    leagues: { lockedUntil: 0, lastRunAt: null },
+  };
+}
+
+export function isAdminIdentity(uid: string): boolean {
+  return isAdminUid(uid);
 }
 
 function previousDateKey(dateKey: string): string {
@@ -127,20 +128,40 @@ async function fetchJsonWithTimeout(url: string, timeoutMs = 4500): Promise<unkn
 
 export class ProphetEngine {
   private state: PersistedState;
-  private refreshInFlight = false;
-  private settleInFlight = false;
+  private readonly stateFile: string | null;
+  private readonly includeSamples: boolean;
 
-  constructor() {
+  constructor(options: ProphetEngineOptions = {}) {
+    this.stateFile = options.stateFile === undefined ? DEFAULT_STATE_FILE : options.stateFile;
+    this.includeSamples =
+      options.includeSamples === undefined
+        ? process.env.NODE_ENV !== 'production'
+        : options.includeSamples;
     this.state = this.loadState();
-    this.ensureFreshSampleQuestions();
+    if (this.includeSamples) {
+      this.ensureFreshSampleQuestions();
+    } else {
+      // Never mix sample questions into production boards
+      this.state.questions = this.state.questions.filter((q) => !q.sample && !q.id.startsWith('q_pol_') && !q.id.startsWith('q_spt_') && !q.id.startsWith('q_pop_') && !q.id.startsWith('q_tech_') && !q.id.startsWith('q_biz_') && !q.id.startsWith('q_wld_') && !q.id.startsWith('q_sci_'));
+      this.saveState();
+    }
   }
 
   private loadState(): PersistedState {
     try {
-      if (fs.existsSync(STATE_FILE)) {
-        const raw = fs.readFileSync(STATE_FILE, 'utf8');
+      if (this.stateFile && fs.existsSync(this.stateFile)) {
+        const raw = fs.readFileSync(this.stateFile, 'utf8');
         const parsed = JSON.parse(raw) as PersistedState;
         if (parsed && Array.isArray(parsed.questions) && parsed.players) {
+          // Backfill summary & metaJobs on older state files
+          for (const q of parsed.questions) {
+            if (typeof q.summary !== 'string' || !q.summary.trim()) {
+              q.summary = DEFAULT_QUESTION_SUMMARY;
+            }
+          }
+          if (!parsed.metaJobs) {
+            parsed.metaJobs = defaultMetaJobs();
+          }
           return parsed;
         }
       }
@@ -148,7 +169,7 @@ export class ProphetEngine {
       // Ignore corrupt tmp file and re-initialize cleanly
     }
     return {
-      questions: buildSampleQuestions(),
+      questions: this.includeSamples ? buildSampleQuestions() : [],
       sourceIdMap: {},
       players: {},
       callsByPlayer: {},
@@ -156,6 +177,7 @@ export class ProphetEngine {
       callTimestampsByPlayer: {},
       timeMachineByPlayer: {},
       timeMachineCounts: {},
+      metaJobs: defaultMetaJobs(),
       lastRefreshAt: new Date().toISOString(),
       lastSettleAt: null,
       lastLeagueResetAt: null,
@@ -164,14 +186,16 @@ export class ProphetEngine {
   }
 
   private saveState(): void {
+    if (!this.stateFile) return;
     try {
-      fs.writeFileSync(STATE_FILE, JSON.stringify(this.state), 'utf8');
+      fs.writeFileSync(this.stateFile, JSON.stringify(this.state), 'utf8');
     } catch {
       // Non-fatal in read-only environments
     }
   }
 
   private ensureFreshSampleQuestions(): void {
+    if (!this.includeSamples) return;
     const now = new Date();
     const samples = buildSampleQuestions(now);
     const existingMap = new Map(this.state.questions.map((q) => [q.id, q]));
@@ -180,13 +204,48 @@ export class ProphetEngine {
       const ex = existingMap.get(s.id);
       if (!ex) {
         this.state.questions.push(s);
-      } else if (ex.outcome === null && new Date(ex.ends).getTime() < now.getTime() + 20 * 60 * 1000) {
-        // Keep sample questions open for fresh testing if not yet settled
-        ex.ends = s.ends;
-        ex.when = s.when;
+      } else {
+        ex.sample = true;
+        if (!ex.summary || ex.summary === DEFAULT_QUESTION_SUMMARY) {
+          ex.summary = s.summary;
+        }
+        if (ex.outcome === null && new Date(ex.ends).getTime() < now.getTime() + 20 * 60 * 1000) {
+          // Keep sample questions open for fresh testing if not yet settled
+          ex.ends = s.ends;
+          ex.when = s.when;
+        }
       }
     }
     this.saveState();
+  }
+
+  // --------------------------------------------------------------------------
+  // Job Lock Coordination (meta/jobs) so concurrent runs never overlap
+  // --------------------------------------------------------------------------
+
+  acquireJobLock(job: JobName, ttlMs = 5 * 60 * 1000, nowMs: number = Date.now()): boolean {
+    const rec = this.state.metaJobs[job] ?? { lockedUntil: 0, lastRunAt: null };
+    if (rec.lockedUntil > nowMs) {
+      return false;
+    }
+    this.state.metaJobs[job] = {
+      lockedUntil: nowMs + ttlMs,
+      lastRunAt: rec.lastRunAt,
+    };
+    this.saveState();
+    return true;
+  }
+
+  releaseJobLock(job: JobName, finishedAtIso: string = new Date().toISOString()): void {
+    this.state.metaJobs[job] = {
+      lockedUntil: 0,
+      lastRunAt: finishedAtIso,
+    };
+    this.saveState();
+  }
+
+  getJobLocks(): Record<JobName, JobLockRecord> {
+    return this.state.metaJobs;
   }
 
   // --------------------------------------------------------------------------
@@ -215,7 +274,7 @@ export class ProphetEngine {
     preferredName?: string | null;
   }): PlayerProfile {
     const existing = this.state.players[params.uid];
-    const adminFlag = isAdminIdentity(params.uid, params.email, params.emailVerified);
+    const adminFlag = isAdminIdentity(params.uid);
 
     if (existing) {
       let changed = false;
@@ -351,11 +410,10 @@ export class ProphetEngine {
   // Job 1: refreshQuestions (Polymarket Gamma API + Blocklist + Frozen Worth)
   // --------------------------------------------------------------------------
 
-  async refreshQuestions(): Promise<{ fetched: number; added: number; frozenUpdated: number }> {
-    if (this.refreshInFlight) {
-      return { fetched: 0, added: 0, frozenUpdated: 0 };
+  async refreshQuestions(): Promise<{ fetched: number; added: number; frozenUpdated: number; skipped?: boolean }> {
+    if (!this.acquireJobLock('refresh', 5 * 60 * 1000)) {
+      return { fetched: 0, added: 0, frozenUpdated: 0, skipped: true };
     }
-    this.refreshInFlight = true;
     const now = new Date();
     const todayKey = getCentralDateKey(now);
     const shouldFreezeToday = isAfterDailyFreezeCentral(now);
@@ -443,7 +501,8 @@ export class ProphetEngine {
                 ? m.question.trim()
                 : eventTitle;
             if (!rawQText) continue;
-            if (isBlockedQuestion(rawQText, `${eventTitle} ${eventDesc}`)) continue;
+            const marketDesc = typeof m.description === 'string' && m.description.trim() ? m.description : eventDesc;
+            if (isBlockedQuestion(rawQText, `${eventTitle} ${marketDesc}`)) continue;
 
             const endStr = String(m.endDate ?? ev.endDate ?? '').trim();
             const endDate = endStr ? new Date(endStr) : null;
@@ -455,6 +514,7 @@ export class ProphetEngine {
             const qId = `q_live_${mId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
             const cleanedText = cleanQuestionText(rawQText);
             if (!cleanedText) continue;
+            const summary = makeSummary(marketDesc);
 
             const { sector, sub } = classifySectorAndSub(`${rawQText} ${eventTitle}`, tags);
             const when: BoardWhen = classifyBoardWhen(endDate.toISOString(), now);
@@ -464,6 +524,8 @@ export class ProphetEngine {
               existing.p = yesPrice;
               existing.ends = endDate.toISOString();
               existing.when = when;
+              existing.summary = summary;
+              existing.sample = false;
               if (shouldFreezeToday && existing.frozen_date !== todayKey) {
                 existing.p_frozen = yesPrice;
                 existing.frozen_date = todayKey;
@@ -473,6 +535,7 @@ export class ProphetEngine {
               const newItem: QuestionItem = {
                 id: qId,
                 text: cleanedText,
+                summary,
                 sector,
                 sub,
                 ends: endDate.toISOString(),
@@ -486,6 +549,7 @@ export class ProphetEngine {
                 calls_no: 0,
                 hidden: false,
                 needs_check: false,
+                sample: false,
               };
               this.state.questions.push(newItem);
               existingById.set(qId, newItem);
@@ -504,11 +568,14 @@ export class ProphetEngine {
         return new Date(q.settled_at).getTime() >= sixtyDaysAgo;
       });
 
-      this.state.lastRefreshAt = now.toISOString();
-      this.saveState();
+      const finishedIso = new Date().toISOString();
+      this.state.lastRefreshAt = finishedIso;
+      this.releaseJobLock('refresh', finishedIso);
       return { fetched, added, frozenUpdated };
     } finally {
-      this.refreshInFlight = false;
+      if (this.state.metaJobs.refresh.lockedUntil > 0) {
+        this.releaseJobLock('refresh');
+      }
     }
   }
 
@@ -596,6 +663,7 @@ export class ProphetEngine {
       sealed,
       createdAt: now.toISOString(),
       status: 'open',
+      scored: false,
       pointsDelta: null,
       settledAt: null,
       winTier: null,
@@ -642,9 +710,10 @@ export class ProphetEngine {
   // Job 2: settleAndScore + House override/void (idempotent & safe re-score)
   // --------------------------------------------------------------------------
 
-  async settleAndScore(): Promise<{ settledCount: number; voidedCount: number }> {
-    if (this.settleInFlight) return { settledCount: 0, voidedCount: 0 };
-    this.settleInFlight = true;
+  async settleAndScore(): Promise<{ settledCount: number; voidedCount: number; skipped?: boolean }> {
+    if (!this.acquireJobLock('settle', 5 * 60 * 1000)) {
+      return { settledCount: 0, voidedCount: 0, skipped: true };
+    }
     const nowMs = Date.now();
     let settledCount = 0;
     let voidedCount = 0;
@@ -696,16 +765,20 @@ export class ProphetEngine {
         }
       }
 
-      this.state.lastSettleAt = new Date().toISOString();
-      this.saveState();
+      const finishedIso = new Date().toISOString();
+      this.state.lastSettleAt = finishedIso;
+      this.releaseJobLock('settle', finishedIso);
       return { settledCount, voidedCount };
     } finally {
-      this.settleInFlight = false;
+      if (this.state.metaJobs.settle.lockedUntil > 0) {
+        this.releaseJobLock('settle');
+      }
     }
   }
 
   /**
    * Settle or override a question's outcome and safely (re-)score every affected player.
+   * Strictly idempotent: each call is scored at most once unless allowOverride is explicitly true.
    */
   applyQuestionOutcome(
     questionId: string,
@@ -727,6 +800,7 @@ export class ProphetEngine {
     for (const [uid, callsMap] of Object.entries(this.state.callsByPlayer)) {
       const call = callsMap[questionId];
       if (!call) continue;
+      if (call.scored && !allowOverride) continue;
       const player = this.state.players[uid];
       if (!player) continue;
 
@@ -741,6 +815,7 @@ export class ProphetEngine {
       });
 
       call.status = scored.status;
+      call.scored = true;
       call.pointsDelta = scored.pointsDelta;
       call.settledAt = nowIso;
       call.winTier = scored.winTier;
@@ -859,72 +934,83 @@ export class ProphetEngine {
   // Job 3: weeklyLeagues (Monday 6am Central rollover, groups of up to 30)
   // --------------------------------------------------------------------------
 
-  runWeeklyLeagues(force = false): { rolledOver: boolean; processedPlayers: number } {
-    const currentWeekKey = getCentralWeekKey();
-    if (!force && this.state.lastLeagueWeekKey === currentWeekKey) {
-      return { rolledOver: false, processedPlayers: 0 };
+  runWeeklyLeagues(force = false): { rolledOver: boolean; processedPlayers: number; skipped?: boolean } {
+    if (!this.acquireJobLock('leagues', 5 * 60 * 1000)) {
+      return { rolledOver: false, processedPlayers: 0, skipped: true };
     }
+    try {
+      const currentWeekKey = getCentralWeekKey();
+      if (!force && this.state.lastLeagueWeekKey === currentWeekKey) {
+        this.releaseJobLock('leagues');
+        return { rolledOver: false, processedPlayers: 0 };
+      }
 
-    const prevWeekKey = this.state.lastLeagueWeekKey ?? currentWeekKey;
-    const nowMs = Date.now();
-    let processedPlayers = 0;
+      const prevWeekKey = this.state.lastLeagueWeekKey ?? currentWeekKey;
+      const nowMs = Date.now();
+      let processedPlayers = 0;
 
-    for (const league of LEAGUES) {
-      const members = Object.values(this.state.players)
-        .filter((p) => !p.hiddenFromLeagues && p.league === league)
-        .map<LeagueMemberRow>((p) => ({
-          uid: p.uid,
-          displayName: p.displayName,
-          league: p.league,
-          weeklyPoints: p.weeklyPoints,
-          weeklyCallsCount: p.weeklyCallsCount,
-          correctCalls: p.correctCalls,
-          settledCalls: p.settledCalls,
-          trueProphetActive: Boolean(
-            p.trueProphetBadgeUntil && new Date(p.trueProphetBadgeUntil).getTime() > nowMs,
-          ),
-          weeksProphetBadges: p.weeksProphetBadges,
-        }));
+      for (const league of LEAGUES) {
+        const members = Object.values(this.state.players)
+          .filter((p) => !p.hiddenFromLeagues && p.league === league)
+          .map<LeagueMemberRow>((p) => ({
+            uid: p.uid,
+            displayName: p.displayName,
+            league: p.league,
+            weeklyPoints: p.weeklyPoints,
+            weeklyCallsCount: p.weeklyCallsCount,
+            correctCalls: p.correctCalls,
+            settledCalls: p.settledCalls,
+            trueProphetActive: Boolean(
+              p.trueProphetBadgeUntil && new Date(p.trueProphetBadgeUntil).getTime() > nowMs,
+            ),
+            weeksProphetBadges: p.weeksProphetBadges,
+          }));
 
-      // Partition into groups of up to 30
-      for (let i = 0; i < members.length; i += 30) {
-        const chunk = members.slice(i, i + 30);
-        const outcomes = computeWeeklyLeagueRollover(chunk, league);
-        for (const out of outcomes) {
-          const p = this.state.players[out.uid];
-          if (!p) continue;
-          p.league = out.toLeague;
-          p.highestLeague = getHigherLeague(p.highestLeague, out.toLeague);
-          if (out.earnedWeeksProphet) {
-            p.weeksProphetBadges += 1;
+        // Partition into groups of up to 30
+        for (let i = 0; i < members.length; i += 30) {
+          const chunk = members.slice(i, i + 30);
+          const outcomes = computeWeeklyLeagueRollover(chunk, league);
+          for (const out of outcomes) {
+            const p = this.state.players[out.uid];
+            if (!p) continue;
+            p.league = out.toLeague;
+            p.highestLeague = getHigherLeague(p.highestLeague, out.toLeague);
+            if (out.earnedWeeksProphet) {
+              p.weeksProphetBadges += 1;
+            }
+            if (out.weeklyPoints > p.bestWeekPoints) {
+              p.bestWeekPoints = out.weeklyPoints;
+            }
+            if (p.weeklyCallsCount > 0) {
+              p.weeklyNotice = {
+                weekKey: prevWeekKey,
+                fromLeague: out.fromLeague,
+                toLeague: out.toLeague,
+                direction: out.direction,
+                finalRank: out.finalRank,
+                groupSize: out.groupSize,
+                weeklyPoints: out.weeklyPoints,
+                earnedWeeksProphet: out.earnedWeeksProphet,
+                dismissed: false,
+              };
+            }
+            p.weeklyPoints = 0;
+            p.weeklyCallsCount = 0;
+            processedPlayers += 1;
           }
-          if (out.weeklyPoints > p.bestWeekPoints) {
-            p.bestWeekPoints = out.weeklyPoints;
-          }
-          if (p.weeklyCallsCount > 0) {
-            p.weeklyNotice = {
-              weekKey: prevWeekKey,
-              fromLeague: out.fromLeague,
-              toLeague: out.toLeague,
-              direction: out.direction,
-              finalRank: out.finalRank,
-              groupSize: out.groupSize,
-              weeklyPoints: out.weeklyPoints,
-              earnedWeeksProphet: out.earnedWeeksProphet,
-              dismissed: false,
-            };
-          }
-          p.weeklyPoints = 0;
-          p.weeklyCallsCount = 0;
-          processedPlayers += 1;
         }
       }
-    }
 
-    this.state.lastLeagueWeekKey = currentWeekKey;
-    this.state.lastLeagueResetAt = new Date().toISOString();
-    this.saveState();
-    return { rolledOver: true, processedPlayers };
+      const finishedIso = new Date().toISOString();
+      this.state.lastLeagueWeekKey = currentWeekKey;
+      this.state.lastLeagueResetAt = finishedIso;
+      this.releaseJobLock('leagues', finishedIso);
+      return { rolledOver: true, processedPlayers };
+    } finally {
+      if (this.state.metaJobs.leagues.lockedUntil > 0) {
+        this.releaseJobLock('leagues');
+      }
+    }
   }
 
   getLeagueGroupForPlayer(uid: string): LeagueGroupSnapshot {

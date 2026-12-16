@@ -21,49 +21,53 @@ export const SECTOR_META: Record<
 > = {
   Politics: {
     icon: Landmark,
-    tint: 'bg-sky-100 text-sky-800',
-    iconColor: 'text-sky-600',
+    tint: 'bg-[var(--brand-soft)] text-[var(--brand)]',
+    iconColor: 'text-[var(--brand)]',
     blurb: 'Votes, bills, and policy calls',
   },
   Sports: {
     icon: Trophy,
-    tint: 'bg-emerald-100 text-emerald-800',
-    iconColor: 'text-emerald-600',
+    tint: 'bg-[var(--yes-soft)] text-[var(--yes)]',
+    iconColor: 'text-[var(--yes)]',
     blurb: 'NFL, NBA, MLB, NHL, Soccer & more',
   },
   'Pop Culture': {
     icon: Sparkles,
-    tint: 'bg-rose-100 text-rose-800',
-    iconColor: 'text-rose-500',
+    tint: 'bg-[var(--no-soft)] text-[var(--no)]',
+    iconColor: 'text-[var(--no)]',
     blurb: 'Box office, charts, awards & TV',
   },
   Tech: {
     icon: Cpu,
-    tint: 'bg-cyan-100 text-cyan-800',
-    iconColor: 'text-cyan-600',
+    tint: 'bg-[#ECEFFA] text-[#36418A]',
+    iconColor: 'text-[#36418A]',
     blurb: 'Launches, apps, AI & hardware',
   },
   Business: {
     icon: Briefcase,
-    tint: 'bg-amber-100 text-amber-900',
-    iconColor: 'text-amber-600',
+    tint: 'bg-[var(--gold-soft)] text-[#7D5200]',
+    iconColor: 'text-[#7D5200]',
     blurb: 'Jobs, rates, deals & retail',
   },
   World: {
     icon: Globe2,
-    tint: 'bg-teal-100 text-teal-800',
-    iconColor: 'text-teal-600',
+    tint: 'bg-[#E6F4F1] text-[#0E6458]',
+    iconColor: 'text-[#0E6458]',
     blurb: 'Global summits, central banks & travel',
   },
   Science: {
     icon: FlaskConical,
-    tint: 'bg-indigo-100 text-indigo-800',
-    iconColor: 'text-indigo-600',
+    tint: 'bg-[#F3E8FF] text-[#5E28A8]',
+    iconColor: 'text-[#5E28A8]',
     blurb: 'Spaceflight, weather, physics & health',
   },
 };
 
-export function formatCountdown(endsIso: string, nowMs: number = Date.now()): {
+export function formatCountdown(
+  endsIso: string,
+  nowMs: number = Date.now(),
+  showSeconds = false,
+): {
   label: string;
   locked: boolean;
 } {
@@ -73,14 +77,24 @@ export function formatCountdown(endsIso: string, nowMs: number = Date.now()): {
   if (diffMs <= 0) return { label: 'Ended', locked: true };
   if (diffMs <= 15 * 60 * 1000) {
     const mins = Math.max(1, Math.ceil(diffMs / 60000));
-    return { label: `Locked · ends in ${mins}m`, locked: true };
+    return { label: `Locked · ${mins}m`, locked: true };
   }
-  const totalMins = Math.floor(diffMs / 60000);
+  const totalSecs = Math.floor(diffMs / 1000);
+  const totalMins = Math.floor(totalSecs / 60);
   const days = Math.floor(totalMins / (60 * 24));
   const hours = Math.floor((totalMins % (60 * 24)) / 60);
   const mins = totalMins % 60;
+  const secs = totalSecs % 60;
+
   if (days >= 1) {
     return { label: `${days}d ${hours}h left`, locked: false };
+  }
+  if (showSeconds) {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    if (hours >= 1) {
+      return { label: `${hours}h ${pad(mins)}m ${pad(secs)}s`, locked: false };
+    }
+    return { label: `${mins}m ${pad(secs)}s`, locked: false };
   }
   if (hours >= 1) {
     return { label: `${hours}h ${mins}m left`, locked: false };

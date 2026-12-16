@@ -3,6 +3,7 @@ import type {
   CallSide,
   LeagueMemberRow,
   LeagueName,
+  QuestionItem,
   QuestionOutcome,
   Sector,
   SportsSub,
@@ -53,67 +54,67 @@ export interface LeagueTheme {
 export const LEAGUE_THEMES: Record<LeagueName, LeagueTheme> = {
   Novice: {
     name: 'Novice',
-    bg: 'bg-sky-50',
-    text: 'text-sky-800',
-    border: 'border-sky-300',
-    badgeBg: 'bg-sky-500',
-    accentHex: '#0EA5E9',
+    bg: 'bg-[#F1F0F6]',
+    text: 'text-[#474560]',
+    border: 'border-[#D5D1E4]',
+    badgeBg: 'bg-[#64607E]',
+    accentHex: '#64607E',
   },
   Seer: {
     name: 'Seer',
-    bg: 'bg-teal-50',
-    text: 'text-teal-800',
-    border: 'border-teal-300',
-    badgeBg: 'bg-teal-500',
-    accentHex: '#14B8A6',
+    bg: 'bg-[#EEF1F8]',
+    text: 'text-[#394875]',
+    border: 'border-[#CCD4E8]',
+    badgeBg: 'bg-[#4E6196]',
+    accentHex: '#4E6196',
   },
   Mystic: {
     name: 'Mystic',
-    bg: 'bg-emerald-50',
-    text: 'text-emerald-800',
-    border: 'border-emerald-300',
-    badgeBg: 'bg-emerald-500',
-    accentHex: '#10B981',
+    bg: 'bg-[#ECEFFA]',
+    text: 'text-[#36418A]',
+    border: 'border-[#C5CEEE]',
+    badgeBg: 'bg-[#4B58B0]',
+    accentHex: '#4B58B0',
   },
   Augur: {
     name: 'Augur',
-    bg: 'bg-cyan-50',
-    text: 'text-cyan-800',
-    border: 'border-cyan-300',
-    badgeBg: 'bg-cyan-600',
-    accentHex: '#0891B2',
+    bg: 'bg-[#EDEBFB]',
+    text: 'text-[#433A99]',
+    border: 'border-[#CBC5F0]',
+    badgeBg: 'bg-[#5447C4]',
+    accentHex: '#5447C4',
   },
   Visionary: {
     name: 'Visionary',
-    bg: 'bg-blue-50',
-    text: 'text-blue-800',
-    border: 'border-blue-300',
-    badgeBg: 'bg-blue-600',
-    accentHex: '#2563EB',
+    bg: 'bg-[#EEE9FF]',
+    text: 'text-[#4930B8]',
+    border: 'border-[#CFC2FA]',
+    badgeBg: 'bg-[#5B3FD9]',
+    accentHex: '#5B3FD9',
   },
   Oracle: {
     name: 'Oracle',
-    bg: 'bg-indigo-50',
-    text: 'text-indigo-800',
-    border: 'border-indigo-300',
-    badgeBg: 'bg-indigo-600',
-    accentHex: '#4F46E5',
+    bg: 'bg-[#F3E8FF]',
+    text: 'text-[#5E28A8]',
+    border: 'border-[#D9BDF8]',
+    badgeBg: 'bg-[#7334C9]',
+    accentHex: '#7334C9',
   },
   'Grand Oracle': {
     name: 'Grand Oracle',
-    bg: 'bg-violet-50',
-    text: 'text-violet-800',
-    border: 'border-violet-300',
-    badgeBg: 'bg-violet-600',
-    accentHex: '#7C3AED',
+    bg: 'bg-[#F7E8FA]',
+    text: 'text-[#732387]',
+    border: 'border-[#E2BCEB]',
+    badgeBg: 'bg-[#8E2EA6]',
+    accentHex: '#8E2EA6',
   },
   Prophet: {
     name: 'Prophet',
-    bg: 'bg-amber-50',
-    text: 'text-amber-900',
-    border: 'border-amber-400',
-    badgeBg: 'bg-amber-500',
-    accentHex: '#F59E0B',
+    bg: 'bg-[#FFF4DB]',
+    text: 'text-[#875605]',
+    border: 'border-[#E8A317]',
+    badgeBg: 'bg-[#B87708]',
+    accentHex: '#E8A317',
   },
 };
 
@@ -493,9 +494,9 @@ export function cleanQuestionText(rawTitle: string): string {
   let text = rawTitle.replace(/\s+/g, ' ').trim();
   if (!text) return '';
 
-  // Remove redundant trailing date clauses like "on December 14, 2026?" or "by Sunday?"
+  // Remove redundant trailing date clauses like "on December 14, 2026?", "on 2026-12-15?", or "by Sunday?"
   text = text.replace(
-    /\s+(?:on|by)\s+(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|(?:today|tonight|tomorrow|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday))\??$/i,
+    /\s+(?:on|by)\s+(?:\d{4}-\d{2}-\d{2}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|(?:today|tonight|tomorrow|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday))\??$/i,
     '?',
   );
 
@@ -506,6 +507,274 @@ export function cleanQuestionText(rawTitle: string): string {
   }
 
   return text.slice(0, 140);
+}
+
+
+// ============================================================================
+// Free Plain-English Summary Generator (Part B — zero AI, zero source leakage)
+// ============================================================================
+
+export const DEFAULT_QUESTION_SUMMARY = 'Yes if this happens before the timer ends.';
+
+function capAtWordBoundary(text: string, maxLen = 220): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  const slice = clean.slice(0, maxLen - 1);
+  const lastSpace = slice.lastIndexOf(' ');
+  const cut = (lastSpace > 40 ? slice.slice(0, lastSpace) : slice)
+    .replace(/[,;:\s]+$/, '')
+    .replace(/\s+(?:at|on|in|for|by|of|to|the|a|an|and|or)$/i, '')
+    .replace(/[,;:\s]+$/, '');
+  return `${cut}…`;
+}
+
+function scrubSourceAndPrices(input: string): string {
+  let text = input;
+  // Convert markdown links [label](url) -> label before stripping URLs/brackets
+  text = text.replace(/\[([^\]]+)\]\((?:https?:\/\/|www\.)[^)]+\)/gi, '$1');
+  // Strip raw URLs & bare domains without swallowing sentence-ending punctuation
+  text = text.replace(/https?:\/\/[^\s]+?(?=[.!?;,]*(?:\s|$))/gi, ' ');
+  text = text.replace(/\bwww\.[^\s]+?(?=[.!?;,]*(?:\s|$))/gi, ' ');
+  text = text.replace(/\b[a-z0-9-]+\.(?:com|org|gov|io|net|co)(?:\/[^\s]*?)?(?=[.!?;,]*(?:\s|$))/gi, ' ');
+  // Clean dangling prepositions left right before a period after URL removal
+  text = text.replace(/\s+(?:on|at|via)\s+([.!?])/gi, '$1');
+  text = text.replace(/\s+([.!?,;:])/g, '$1');
+  // Strip markdown emphasis/headings/code ticks
+  text = text.replace(/[*_`~#>]+/g, ' ');
+  // Strip bracketed or parenthetical notes
+  text = text.replace(/\[[^\]]*\]/g, ' ');
+  text = text.replace(/\([^)]*\)/g, ' ');
+  text = text.replace(/\{[^}]*\}/g, ' ');
+  // Strip prediction-market source names & oracle boilerplate
+  text = text.replace(
+    /\b(?:Polymarket|Kalshi|Manifold|PredictIt|Metaculus|UMA\s+Optimistic\s+Oracle|UMA\s+oracle|UMA|CLOB|Gamma\s+API)\b/gi,
+    ' ',
+  );
+  // Strip market trading prices / cents / odds / implied probabilities
+  text = text.replace(/\b(?:currently\s+trading\s+at|trading\s+at|priced\s+at|implied\s+(?:odds|probability)\s+of)\s+[^.,;]+/gi, ' ');
+  text = text.replace(/\b\d{1,2}(?:\.\d+)?\s*(?:¢|cents?)\b/gi, ' ');
+  text = text.replace(/\$\s*0?\.\d{1,2}\b/g, ' ');
+  text = text.replace(/\b(?:yes|no)\s*(?:shares?|price|odds)?\s*[:=]?\s*\d{1,2}(?:\.\d+)?%/gi, ' ');
+  text = text.replace(/\b\d{1,2}(?:\.\d+)?%\s*(?:chance|odds|implied|probability)\b/gi, ' ');
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+function splitSentences(text: string): string[] {
+  // Temporarily protect dotted abbreviations (e.g. U.S., U.K., Dr., vs., St.) from sentence splitting
+  const SENTINEL = '\uE000';
+  const protectedText = text
+    .replace(/\b([A-Z])\.([A-Z])\./g, `$1${SENTINEL}$2${SENTINEL}`)
+    .replace(/\b(Dr|Mr|Mrs|Ms|St|vs|No|Inc|Co|Ltd|Jr|Sr)\./gi, `$1${SENTINEL}`);
+  return protectedText
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.replaceAll(SENTINEL, '.').trim())
+    .filter((s) => s.length > 0);
+}
+
+function limitWords(text: string, maxWords: number): string {
+  const words = text.replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  if (words.length <= maxWords) return words.join(' ');
+  return words.slice(0, maxWords).join(' ').replace(/[,;:\s]+$/, '');
+}
+
+/**
+ * Turns a raw market/event description into a crisp <=220-char plain-English summary:
+ * 1. Strips URLs, markdown, brackets, source names, prices, and source percentages.
+ * 2. Finds the Yes resolution condition and rewrites it as "Yes if ...".
+ * 3. Extracts a concise deadline or source check (<12 words) as "Checked: ...".
+ * 4. Caps at 220 characters ending on a full word with "…" if cut.
+ * 5. Falls back to "Yes if this happens before the timer ends."
+ */
+export function makeSummary(rawText: string | null | undefined): string {
+  if (!rawText || typeof rawText !== 'string') return DEFAULT_QUESTION_SUMMARY;
+  const cleaned = scrubSourceAndPrices(rawText);
+  if (!cleaned || cleaned.length < 12) return DEFAULT_QUESTION_SUMMARY;
+
+  const sentences = splitSentences(cleaned);
+  let yesCondition = '';
+
+  const yesPatterns: RegExp[] = [
+    /(?:this\s+(?:market|contract)\s+)?(?:will\s+)?resolv(?:e|es|ed)\s+(?:to\s+)?["'“”]?yes["'“”]?\s+if\s+(.+)/i,
+    /(?:this\s+question\s+)?(?:will\s+)?settl(?:e|es)\s+(?:to\s+|as\s+)?["'“”]?yes["'“”]?\s+if\s+(.+)/i,
+    /\bif\s+([^.;!?]{8,}?),\s*(?:this\s+(?:market|contract|question)\s+)?(?:will\s+)?resolv(?:e|es)\s+(?:to\s+)?["'“”]?yes["'“”]?/i,
+    /["'“”]?yes["'“”]?\s+if\s+(.+)/i,
+    /resolv(?:e|es)\s+to\s+["'“”]?yes["'“”]?\s+(?:when|in\s+the\s+event\s+that)\s+(.+)/i,
+  ];
+
+  for (const s of sentences) {
+    for (const rx of yesPatterns) {
+      const m = s.match(rx);
+      if (m && m[1]) {
+        yesCondition = m[1].trim();
+        break;
+      }
+    }
+    if (yesCondition) break;
+  }
+
+  // Strip trailing "Otherwise, this market resolves to No" boilerplate inside the condition
+  if (yesCondition) {
+    yesCondition = yesCondition
+      .replace(/\s*[,;.]?\s*(?:otherwise|if\s+not)[,;]?.*$/i, '')
+      .replace(/\s*\.\s*$/, '')
+      .trim();
+  }
+
+  // Extract a short Checked: clause (deadline or authoritative source, < 12 words)
+  let checkedPart = '';
+  for (const s of sentences) {
+    const sourceMatch = s.match(
+      /(?:(?:the\s+)?(?:primary\s+)?resolution\s+source(?:\s+for\s+this\s+market)?(?:\s+(?:will\s+be|is)|:)|(?:^|\b)source\s*:|according\s+to|verified\s+by|based\s+on|per\s+official)\s+([^.;!?]+)/i,
+    );
+    if (sourceMatch && sourceMatch[1]) {
+      const candidate = sourceMatch[1]
+        .replace(/\s+(?:and|or)\s+consensus\s+of\s+credible\s+reporting.*$/i, '')
+        .replace(/^[:\s-]+/, '')
+        .trim();
+      const wordCount = candidate.split(/\s+/).filter(Boolean).length;
+      if (candidate.length >= 3 && wordCount < 12) {
+        checkedPart = candidate;
+        break;
+      }
+    }
+  }
+
+  if (!checkedPart) {
+    const deadlineMatch = cleaned.match(
+      /\b(by\s+(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?(?:,?\s+\d{1,2}:\d{2}\s*(?:AM|PM)\s*(?:ET|EST|EDT|CT|CST|CDT|PT|UTC))?))/i,
+    );
+    if (deadlineMatch && deadlineMatch[1]) {
+      checkedPart = limitWords(deadlineMatch[1], 11);
+    }
+  }
+
+  // Fallback if no explicit "resolves Yes if" sentence existed, use the first clean declarative sentence if informative
+  if (!yesCondition) {
+    const usable = sentences.find(
+      (s) =>
+        s.length >= 16 &&
+        !/^(?:this\s+market\s+will\s+resolve|resolution\s+source|otherwise\b|if\s+no\s+consensus)/i.test(
+          s,
+        ),
+    );
+    if (!usable) return DEFAULT_QUESTION_SUMMARY;
+    const stripped = usable
+      .replace(/^(?:yes\s+if\s+)/i, '')
+      .replace(/\s*\.\s*$/, '')
+      .trim();
+    if (stripped.length < 10) return DEFAULT_QUESTION_SUMMARY;
+    yesCondition = stripped.charAt(0).toLowerCase() + stripped.slice(1);
+  }
+
+  // Ensure condition doesn't end awkwardly or stay empty
+  yesCondition = yesCondition.replace(/^[,\s:;]+/, '').replace(/[.!?\s]+$/, '');
+  if (yesCondition.length < 6) return DEFAULT_QUESTION_SUMMARY;
+
+  const mainClause = `Yes if ${yesCondition}.`;
+  if (checkedPart) {
+    const cleanChecked = checkedPart.replace(/[.!?\s]+$/, '');
+    // Avoid repeating identical deadline phrase already verbatim in mainClause
+    if (cleanChecked && !mainClause.toLowerCase().includes(cleanChecked.toLowerCase())) {
+      const checkedSentence = ` Checked: ${cleanChecked}.`;
+      if (mainClause.length + checkedSentence.length <= 220) {
+        return `${mainClause}${checkedSentence}`;
+      }
+      // Trim mainClause slightly so both fit neatly inside 220 chars
+      const budget = 220 - checkedSentence.length;
+      if (budget >= 75) {
+        return `${capAtWordBoundary(mainClause, budget)}${checkedSentence}`;
+      }
+    }
+  }
+
+  return capAtWordBoundary(mainClause, 220);
+}
+
+// ============================================================================
+// Part D Helpers: Settling Soon (next 3 hours) & League Nudge
+// ============================================================================
+
+export const SETTLING_SOON_WINDOW_MS = 3 * 60 * 60 * 1000;
+export const OVER_A_DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Returns true when a question settles more than 24 hours from now ("over a day").
+ * Daily picks (<= 24h) can be made without an account; over-a-day picks require an account
+ * so Prophet can track the player and score the pick across days.
+ */
+export function isOverADayQuestion(
+  question: Pick<QuestionItem, 'ends'>,
+  nowMs: number = Date.now(),
+): boolean {
+  const endsMs = new Date(question.ends).getTime();
+  if (!Number.isFinite(endsMs)) return true;
+  return endsMs - nowMs > OVER_A_DAY_MS;
+}
+
+export function getSettlingSoonQuestions(
+  questions: QuestionItem[],
+  nowMs: number = Date.now(),
+  maxCount = 6,
+): QuestionItem[] {
+  return questions
+    .filter((q) => {
+      if (q.hidden || q.outcome !== null) return false;
+      if (!isQuestionOpenForCall(q.ends, q.outcome, nowMs)) return false;
+      const endsMs = new Date(q.ends).getTime();
+      return endsMs - nowMs <= SETTLING_SOON_WINDOW_MS;
+    })
+    .sort((a, b) => new Date(a.ends).getTime() - new Date(b.ends).getTime())
+    .slice(0, maxCount);
+}
+
+export function computeLeagueNudge(
+  members: LeagueMemberRow[],
+  uid: string,
+): { text: string; targetName: string | null; callsNeeded: number | null } {
+  if (!members || members.length === 0) {
+    return {
+      text: 'Make a call to jump onto this week’s league board.',
+      targetName: null,
+      callsNeeded: null,
+    };
+  }
+  const idx = members.findIndex((m) => m.uid === uid);
+  if (idx < 0) {
+    return {
+      text: 'Lock your first call this week to enter your league race.',
+      targetName: null,
+      callsNeeded: null,
+    };
+  }
+  if (idx === 0) {
+    if (members.length === 1) {
+      return {
+        text: 'You’re leading your league table — keep calling to build your margin.',
+        targetName: null,
+        callsNeeded: 0,
+      };
+    }
+    const runnerUp = members[1];
+    const lead = Math.max(0, members[0].weeklyPoints - runnerUp.weeklyPoints);
+    return {
+      text:
+        lead > 0
+          ? `#1 in your league by +${lead.toLocaleString()} pts over ${runnerUp.displayName}.`
+          : `Tied for #1 with ${runnerUp.displayName} — 1 right call takes the solo lead.`,
+      targetName: runnerUp.displayName,
+      callsNeeded: lead > 0 ? 0 : 1,
+    };
+  }
+  const me = members[idx];
+  const above = members[idx - 1];
+  const gap = Math.max(1, above.weeklyPoints - me.weeklyPoints + 1);
+  // Typical call win is ~150-200 pts; estimate realistic right calls needed (>= 1)
+  const callsNeeded = Math.max(1, Math.ceil(gap / 200));
+  return {
+    text: `${callsNeeded} more right ${callsNeeded === 1 ? 'call' : 'calls'} to pass ${above.displayName} in your league`,
+    targetName: above.displayName,
+    callsNeeded,
+  };
 }
 
 export function classifySectorAndSub(

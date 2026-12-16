@@ -1,5 +1,21 @@
 @import "tailwindcss";
 
+:root {
+  --bg: #F7F4EE;
+  --surface: #FFFFFF;
+  --ink: #1B1838;
+  --muted: #6B6785;
+  --line: #E6E1F0;
+  --brand: #5B3FD9;
+  --brand-soft: #EEE9FF;
+  --yes: #0B7A68;
+  --yes-soft: #E3F6F2;
+  --no: #B8332E;
+  --no-soft: #FDECEB;
+  --gold: #E8A317;
+  --gold-soft: #FFF4DB;
+}
+
 @theme {
   --font-display: "Fredoka", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -10,8 +26,8 @@
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #EBF7FF;
-    color: #0C2538;
+    background-color: var(--bg);
+    color: var(--ink);
     overflow-x: hidden;
   }
 
@@ -27,40 +43,75 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Bright, bubbly sky-to-mint daytime game canvas */
+/* Warm paper prophecy canvas */
 .prophet-bg {
-  background-color: #EBF7FF;
+  background-color: var(--bg);
   background-image:
-    radial-gradient(circle at 10% 10%, rgba(2, 132, 199, 0.12) 0%, transparent 40%),
-    radial-gradient(circle at 90% 16%, rgba(16, 185, 129, 0.14) 0%, transparent 42%),
-    linear-gradient(165deg, #EBF7FF 0%, #E6FAF3 100%);
+    radial-gradient(circle at 8% 6%, rgba(91, 63, 217, 0.055) 0%, transparent 38%),
+    radial-gradient(circle at 92% 14%, rgba(232, 163, 23, 0.07) 0%, transparent 40%);
   background-attachment: fixed;
 }
 
-/* Crisp rounded white game card (radius 20-24px, soft blue border #CBE4F6) */
+/* Crisp rounded warm-paper card */
 .prophet-card {
-  background: #FFFFFF;
-  border: 2px solid #CBE4F6;
+  background: var(--surface);
+  border: 2px solid var(--line);
   border-radius: 22px;
-  box-shadow: 0 10px 26px -14px rgba(2, 132, 199, 0.18), 0 3px 8px -2px rgba(2, 132, 199, 0.06);
+  box-shadow: 0 10px 26px -16px rgba(27, 24, 56, 0.16), 0 2px 6px -2px rgba(27, 24, 56, 0.06);
 }
 
-/* Sealed card subtle golden aura */
-.prophet-card-sealed {
-  background: linear-gradient(180deg, #FFFDF5 0%, #FFFFFF 36%);
-  border: 2px solid #F59E0B;
+/* Long-shot card (1 in 10+): thin gold left border */
+.prophet-card-longshot {
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-left: 4px solid var(--gold);
   border-radius: 22px;
-  box-shadow: 0 12px 28px -10px rgba(245, 158, 11, 0.28), 0 0 0 3px rgba(245, 158, 11, 0.12);
+  box-shadow: 0 10px 26px -16px rgba(27, 24, 56, 0.16), 0 2px 6px -2px rgba(232, 163, 23, 0.12);
+}
+
+/* Sealed card golden aura */
+.prophet-card-sealed {
+  background: linear-gradient(180deg, var(--gold-soft) 0%, var(--surface) 28%);
+  border: 2px solid var(--gold);
+  border-radius: 22px;
+  box-shadow: 0 12px 28px -12px rgba(232, 163, 23, 0.34), 0 0 0 3px rgba(232, 163, 23, 0.14);
 }
 
 /* Chunky tactile button with 4px bottom lip that presses 2px on tap */
 .btn-chunky {
   border-bottom-width: 4px;
-  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease, filter 140ms ease;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
 .btn-chunky:active:not(:disabled) {
   transform: translateY(2px);
+}
+
+/* Soft-filled Yes / No call buttons: fill solid only when hovered, selected, or locked */
+.btn-yes-soft {
+  background-color: var(--yes-soft);
+  color: var(--yes);
+  border: 2px solid var(--yes);
+  border-bottom-width: 4px;
+}
+
+.btn-yes-soft:hover:not(:disabled),
+.btn-yes-soft[data-selected="true"] {
+  background-color: var(--yes);
+  color: #FFFFFF;
+}
+
+.btn-no-soft {
+  background-color: var(--no-soft);
+  color: var(--no);
+  border: 2px solid var(--no);
+  border-bottom-width: 4px;
+}
+
+.btn-no-soft:hover:not(:disabled),
+.btn-no-soft[data-selected="true"] {
+  background-color: var(--no);
+  color: #FFFFFF;
 }
 
 @keyframes popIn {
@@ -77,11 +128,11 @@
 @keyframes resultFlip {
   0% {
     opacity: 0;
-    transform: perspective(600px) rotateX(-16deg) scale(0.96);
+    transform: perspective(640px) rotateY(-24deg) scale(0.94);
   }
   100% {
     opacity: 1;
-    transform: perspective(600px) rotateX(0deg) scale(1);
+    transform: perspective(640px) rotateY(0deg) scale(1);
   }
 }
 
@@ -105,7 +156,7 @@
 }
 
 .animate-result-flip {
-  animation: resultFlip 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: resultFlip 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-true-prophet {
